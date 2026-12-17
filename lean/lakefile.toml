@@ -1,0 +1,11 @@
+name = "KingRuskaiUEP"
+version = "0.1.0"
+defaultTargets = ["KingRuskaiUEP", "AuditAxioms"]
+
+[[lean_lib]]
+name = "KingRuskaiUEP"
+moreLeanArgs = ["-DwarningAsError=true"]
+
+[[lean_lib]]
+name = "AuditAxioms"
+moreLeanArgs = ["-DwarningAsError=true"]

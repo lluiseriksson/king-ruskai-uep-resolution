@@ -1,0 +1,21 @@
+import KingRuskaiUEP
+
+#print axioms KingRuskaiUEP.unital_qubit_series_denom_order
+#print axioms KingRuskaiUEP.unital_qubit_denom_square_id
+#print axioms KingRuskaiUEP.trine_bloch_unit_norm
+#print axioms KingRuskaiUEP.trine_strict_separation
+#print axioms KingRuskaiUEP.trine_ratio_gt_five_thirds
+#print axioms KingRuskaiUEP.trine_ratio_gt_17_10
+#print axioms KingRuskaiUEP.mub6_completeness_scaled
+#print axioms KingRuskaiUEP.simplex_unital_trace_all_D
+#print axioms KingRuskaiUEP.simplex_diag_completeness_all_D
+#print axioms KingRuskaiUEP.simplex_offdiag_completeness_all_D
+#print axioms KingRuskaiUEP.simplex_deriv_logS_cancellation
+#print axioms KingRuskaiUEP.simplex_phase_transition_D6
+#print axioms KingRuskaiUEP.simplex_phase_transition_D7
+#print axioms KingRuskaiUEP.simplex_strict_gap_pair_all_D
+#print axioms KingRuskaiUEP.simplex_strict_gap_simplex_all_D
+#print axioms KingRuskaiUEP.weighted_2design_diag_cancellation
+#print axioms KingRuskaiUEP.design2_strict_separation_all_d
+#print axioms KingRuskaiUEP.depolarized_quad_coeff_all_d
+#print axioms KingRuskaiUEP.unital_mub_square_trace_all_q

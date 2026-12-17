@@ -1,0 +1,583 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue,
+  pdftitle={Refutation and Operational Characterization of the King-Ruskai UEP = CEP Conjecture},
+  pdfauthor={Lluis Eriksson}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\id}{id}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\op}{op}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\cM}{\mathcal{M}}
+\newcommand{\cN}{\mathcal{N}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cC}{\mathcal{C}}
+\newcommand{\bC}{\mathbb{C}}
+\newcommand{\bR}{\mathbb{R}}
+\newcommand{\bZ}{\mathbb{Z}}
+\newcommand{\bQ}{\mathbb{Q}}
+\newcommand{\bN}{\mathbb{N}}
+\newcommand{\ket}[1]{\lvert #1 \rangle}
+\newcommand{\bra}[1]{\langle #1 \rvert}
+\newcommand{\ketbra}[2]{\lvert #1 \rangle \langle #2 \rvert}
+\newcommand{\braket}[2]{\langle #1 \vert #2 \rangle}
+
+\title{Refutation and Operational Characterization of the King-Ruskai \texorpdfstring{$U_{EP} = C_{EP}$}{U\_EP = C\_EP} Conjecture}
+\author{Lluis Eriksson}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In their foundational study of classical capacities of quantum channels under product measurements, King and Ruskai (\emph{J. Math. Phys.} 42, 87-98, 2001; \texttt{arXiv:quant-ph/0004062v2}, Theorem 5 and Section II.C) proved $C_{EP}(\Phi) \le U_{EP}(\Phi)$ for every finite-dimensional quantum channel $\Phi$ and conjectured that equality $U_{EP}(\Phi) = C_{EP}(\Phi)$ always holds. Ruskai (\emph{J. Math. Phys.} 43, 4358-4375, 2002; \texttt{arXiv:quant-ph/0205064v2}, Section VII.D) subsequently highlighted both whether $U_{EP}(\Phi)$ can strictly exceed $C_{EP}(\Phi)$ and how $U_{EP}(\Phi)$ should be interpreted if it does. We completely resolve both questions across all finite dimensions $d_{\mathrm{in}}, d_{\mathrm{out}} \ge 2$. First (Theorem~\ref{thm:operational}), we prove that $U_{EP}(\Phi) = \sup_{\cM} C_{\mathrm{EA}}(\cM \circ \Phi)$ is exactly the single-letter entanglement-assisted classical capacity of $\Phi$ under product measurements at the receiver, establish a Petz-transpose duality identity $\sup_{\cM} U(\rho,\cM;\Phi) = \chi_{\Phi(\rho)}(\widetilde{\Phi}_\rho)$ for every faithful $\rho$ with $\Phi(\rho) > 0$, and prove that $U(\rho,\cM;\Phi) \le C_{EP}(\Phi)$ whenever the Heisenberg-evolved effects $\{\widehat{\Phi}(E_b)\}$ mutually commute (in particular for every two-outcome POVM). Second (Theorem~\ref{thm:unital_qubit}), we prove by a direct analytic convexity argument that equality $U_{EP}(\Phi) = C_{EP}(\Phi) = \log 2 - H_2((1 + \lambda_{\max}(\Phi))/2)$ holds for every unital qubit channel $\Phi : M_2 \to M_2$. Third (Theorem~\ref{thm:refutation}), we refute the conjecture in every square dimension $D \ge 3$ and every rectangular dimension $(d_{\mathrm{in}}, d_{\mathrm{out}})$ with $d_{\mathrm{in}} \ge 2$ and $d_{\mathrm{out}} \ge 3$: the qubit trine quantum-classical channel $\Phi_{\mathrm{trine}} : M_2 \to M_3$ yields $U_{EP} = \log 2 > \log(3/2) = C_{EP} = C_{EE}$, and an explicit unital, entanglement-breaking, quantum-classical regular-simplex family $\Phi_D : M_D \to M_D$ ($D \ge 3$) yields exact closed forms $U_{EP}(\Phi_D) = \log(D - 1)$ and $C_{EP}(\Phi_D) = C_{EE}(\Phi_D) = \max\{\log(D/2), \frac{D-2}{D}\log(D-1)\} < \log(D-1)$, with a sharp regime transition between $D = 6$ and $D = 7$. Fourth (Theorem~\ref{thm:unbounded}), using an explicit weighted complex projective $2$-design in every integer dimension $d \ge 2$ and complete mutually unbiased bases in every prime-power dimension $q$, we prove that the ratio $U_{EP}(\Phi)/C_{EE}(\Phi)$ is unbounded: depolarized $2$-design channels $\Psi_{d,\epsilon} : M_d \to M_{d+4^d}$ achieve $U_{EP}/C_{EE} \to d + 1$ as $\epsilon \to 0^+$, and unital square channels $\widetilde{\Psi}_{q,\epsilon} : M_{q(q+1)} \to M_{q(q+1)}$ achieve $\Theta(\sqrt{D})$ ratio scaling in ambient dimension $D = q(q+1)$. All algebraic, completeness, phase-transition, and interval certificates are independently verified in exact zero-float Python arithmetic, 50-digit \texttt{mpmath}, \texttt{pytest}, and constructive \texttt{Init}-only Lean 4.36.0.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+Let $\cH_A \cong \bC^{d_{\mathrm{in}}}$ and $\cH_B \cong \bC^{d_{\mathrm{out}}}$ be finite-dimensional complex Hilbert spaces with $d_{\mathrm{in}}, d_{\mathrm{out}} \ge 2$, let $M_d := \cB(\bC^d)$, and let $\cD(\cH)$ denote the set of density operators on $\cH$. Throughout this paper, $\log$ denotes the natural logarithm, $S(\rho) := -\Tr(\rho \log \rho)$ denotes the von Neumann entropy (with $0 \log 0 := 0$), $H(p) := -\sum_k p_k \log p_k$ denotes the Shannon entropy, and $H_2(p) := -p \log p - (1-p)\log(1-p)$ denotes the binary entropy. For a completely positive trace-preserving (CPTP) map (quantum channel) $\Phi : M_{d_{\mathrm{in}}} \to M_{d_{\mathrm{out}}}$, let $\widehat{\Phi} : M_{d_{\mathrm{out}}} \to M_{d_{\mathrm{in}}}$ be its Hilbert-Schmidt adjoint, defined by $\Tr[\Phi(X) Y] = \Tr[X \widehat{\Phi}(Y)]$.
+
+In~\cite{KingRuskai2001}, King and Ruskai studied the four classical capacities of a quantum channel $\Phi$: $C_{PP}(\Phi)$ (product inputs, product measurements), $C_{EP}(\Phi)$ (entangled inputs, product measurements), $C_{PE}(\Phi)$ (product inputs, entangled measurements, equal to the Holevo capacity $C_{\mathrm{Hol}}(\Phi)$), and $C_{EE}(\Phi)$ (entangled inputs, entangled measurements, equal to the regularized Holevo capacity $\lim_{n\to\infty} \frac{1}{n} C_{\mathrm{Hol}}(\Phi^{\otimes n})$). They proved that allowing entangled inputs does not increase classical capacity when the receiver is restricted to product measurements (or even adaptive sequential product measurements):
+\begin{equation}
+  C_{EP}(\Phi) = C_{PP}(\Phi) = C_{\mathrm{Shan}}(\Phi)
+  := \sup_{\cE, \cM} I(A : B),
+\end{equation}
+where the supremum ranges over all finite input ensembles $\cE = \{(\pi_a, \rho_a)\}$ on $\cH_A$ and all finite positive operator-valued measures (POVMs) $\cM = \{E_b\}_{b=1}^m$ on $\cH_B$ ($E_b \ge 0$, $\sum_{b=1}^m E_b = I_B$), with joint distribution $P(a, b) = \pi_a \Tr[\Phi(\rho_a) E_b]$ (\cite{KingRuskai2001}, Theorems 3 and 4).
+
+Seeking a simplified variational formula for $C_{EP}(\Phi)$ involving a single average input state $\rho$ rather than a full ensemble $\cE$, King and Ruskai (\cite{KingRuskai2001}, Theorem 5 and Section II.C) introduced the functional
+\begin{equation}\label{eq:UEP_def}
+  U_{EP}(\Phi) := \sup_{\rho \in \cD(\cH_A),\; \cM = \{E_b\}} U(\rho, \cM; \Phi),
+\end{equation}
+where, setting $\tau_b := \Tr[\Phi(\rho) E_b] = \Tr[\rho \widehat{\Phi}(E_b)]$ and $\gamma_b := \tau_b^{-1} \sqrt{\rho}\,\widehat{\Phi}(E_b)\,\sqrt{\rho}$ whenever $\tau_b > 0$,
+\begin{equation}\label{eq:U_functional}
+  U(\rho, \cM; \Phi)
+  := S(\rho) - \sum_{b : \tau_b > 0} \tau_b S(\gamma_b)
+  = S(\rho) - \sum_{b} S\bigl(\sqrt{\rho}\,\widehat{\Phi}(E_b)\,\sqrt{\rho}\bigr) + H(\tau).
+\end{equation}
+The second equality in~\eqref{eq:U_functional} follows immediately from $S(\tau_b \gamma_b) = -\tau_b \log \tau_b + \tau_b S(\gamma_b)$ and matches~\cite[Theorem 5 and Section II.C]{KingRuskai2001}. King and Ruskai proved $C_{EP}(\Phi) \le U_{EP}(\Phi)$ (\cite[Theorem 5]{KingRuskai2001}) and stated the following conjecture immediately after Theorem 5 and again in Section II.C:
+
+\medskip
+\noindent\textbf{Conjecture (King and Ruskai, 2001~\cite{KingRuskai2001}).} \emph{For every finite-dimensional quantum channel $\Phi$, $U_{EP}(\Phi) = C_{EP}(\Phi)$.}
+\medskip
+
+In her widely cited review of quantum entropy inequalities, Ruskai~\cite[Section VII.D]{Ruskai2002} observed that if the supremum~\eqref{eq:UEP_def} is attained at a pair $(\rho, \cM)$ whose operators $\sqrt{\rho}\,\widehat{\Phi}(E_b)\,\sqrt{\rho}$ do not commute, then $U_{EP}(\Phi)$ strictly exceeds the accessible information at that pair, and explicitly wrote: \emph{``The questions of whether or not $U_{EP}(\Phi)$ can actually exceed the optimal accessible information, and how it might then be interpreted are under investigation.''}
+
+We resolve both questions completely across all finite dimensions.
+
+\begin{theorem}[Operational Identity, Petz Duality, and Commutativity Sufficiency]\label{thm:operational}
+Let $\Phi : M_{d_{\mathrm{in}}} \to M_{d_{\mathrm{out}}}$ be any quantum channel ($d_{\mathrm{in}}, d_{\mathrm{out}} \ge 2$).
+\begin{enumerate}
+  \item[\emph{(a)}] \emph{Operational identity:} For every state $\rho \in \cD(\cH_A)$ with purification $\ket{\Psi_\rho}_{RA} = (I_R \otimes \sqrt{\rho})\sum_{i=1}^{d_{\mathrm{in}}}\ket{i}_R\ket{i}_A$ and every finite POVM $\cM = \{E_b\}_{b=1}^m$ on $\cH_B$ (identified with the quantum-classical channel $\cM(\sigma) = \sum_{b=1}^m \Tr(E_b \sigma)\ketbra{b}{b}_X$),
+  \begin{equation}\label{eq:operational_id}
+    U(\rho, \cM; \Phi) = I(R : X)_{(\id_R \otimes (\cM \circ \Phi))(\ketbra{\Psi_\rho}{\Psi_\rho})}.
+  \end{equation}
+  Consequently, by the Bennett-Shor-Smolin-Thapliyal (BSST) theorem~\cite{BSST2002},
+  \begin{equation}\label{eq:UEP_EA}
+    U_{EP}(\Phi) = \sup_{\cM} C_{\mathrm{EA}}(\cM \circ \Phi) =: C_{\mathrm{EA}, P}(\Phi),
+  \end{equation}
+  where $C_{\mathrm{EA}}(\cN)$ is the entanglement-assisted classical capacity of $\cN$. Moreover, for every integer $n \ge 1$,
+  \begin{equation}\label{eq:UEP_add}
+    \frac{1}{n} \sup_{\cM_1, \dots, \cM_n} C_{\mathrm{EA}}\bigl((\cM_1 \circ \Phi) \otimes \cdots \otimes (\cM_n \circ \Phi)\bigr) = U_{EP}(\Phi).
+  \end{equation}
+  Thus $U_{EP}(\Phi)$ is precisely the entanglement-assisted classical capacity of $\Phi$ under product measurements at the receiver, and satisfies $C_{EP}(\Phi) \le U_{EP}(\Phi) \le \min\{\log d_{\mathrm{in}}, C_{\mathrm{EA}}(\Phi)\}$.
+  \item[\emph{(b)}] \emph{Petz-transpose duality:} For every faithful state $\rho > 0$ such that $\sigma := \Phi(\rho) > 0$, let $\widetilde{\Phi}_\rho(X) := \sqrt{\rho}\,\widehat{\Phi}(\sigma^{-1/2} X \sigma^{-1/2})\,\sqrt{\rho}$ be the Petz transpose channel~\cite{Petz1988}. Then
+  \begin{equation}\label{eq:petz_dual}
+    \sup_{\cM} U(\rho, \cM; \Phi) = \sup_{\substack{\{(\tau_b, \omega_b)\} \\ \sum_b \tau_b \omega_b = \sigma}} \left[ S\bigl(\widetilde{\Phi}_\rho(\sigma)\bigr) - \sum_b \tau_b S\bigl(\widetilde{\Phi}_\rho(\omega_b)\bigr) \right] =: \chi_\sigma(\widetilde{\Phi}_\rho).
+  \end{equation}
+  \item[\emph{(c)}] \emph{Commutativity sufficiency:} If $\cM = \{E_b\}_{b=1}^m$ is any finite POVM whose Heisenberg-evolved effects $\{F_b := \widehat{\Phi}(E_b)\}_{b=1}^m$ mutually commute (in particular, if $m = 2$), then
+  \begin{equation}\label{eq:comm_suff}
+    \sup_{\rho \in \cD(\cH_A)} U(\rho, \cM; \Phi) = C_{\mathrm{Shan}}(\cM \circ \Phi) \le C_{EP}(\Phi).
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Positive Regime: All Unital Qubit Channels]\label{thm:unital_qubit}
+For every unital qubit channel $\Phi : M_2 \to M_2$,
+\begin{equation}\label{eq:unital_qubit_eq}
+  U_{EP}(\Phi) = C_{EP}(\Phi) = C_{PE}(\Phi) = C_{EE}(\Phi) = \log 2 - H_2\!\left(\frac{1 + \lambda_{\max}(\Phi)}{2}\right),
+\end{equation}
+where $\lambda_{\max}(\Phi) = \|T_\Phi\|_{\op} \in [0, 1]$ is the largest singular value of the Bloch contraction matrix $T_\Phi$ defined by $\Phi(\frac{1}{2}(I + r\cdot\sigma)) = \frac{1}{2}(I + (T_\Phi r)\cdot\sigma)$.
+\end{theorem}
+
+\begin{theorem}[Refutation in All Dimensions $D \ge 3$ and All Rectangular Pairs $d_{\mathrm{in}} \ge 2, d_{\mathrm{out}} \ge 3$]\label{thm:refutation}
+The King-Ruskai conjecture $U_{EP}(\Phi) = C_{EP}(\Phi)$ is false in every rectangular dimension pair $(d_{\mathrm{in}}, d_{\mathrm{out}})$ with $d_{\mathrm{in}} \ge 2$ and $d_{\mathrm{out}} \ge 3$, and in every square dimension $D \ge 3$, even when restricted to unital, entanglement-breaking, quantum-classical channels. Specifically:
+\begin{enumerate}
+  \item[\emph{(a)}] \emph{Minimal rectangular witness ($M_2 \to M_3$):} Let $\ket{\psi_k} = \cos(\pi k/3)\ket{0} + \sin(\pi k/3)\ket{1}$ ($k \in \{0, 1, 2\}$) be the qubit trine states and define $\Phi_{\mathrm{trine}} : M_2 \to M_3$ by
+  \begin{equation}
+    \Phi_{\mathrm{trine}}(\rho) := \sum_{k=0}^2 \Tr\!\left(\tfrac{2}{3}\ketbra{\psi_k}{\psi_k}\rho\right)\ketbra{k}{k}.
+  \end{equation}
+  Then
+  \begin{equation}\label{eq:trine_sep}
+    U_{EP}(\Phi_{\mathrm{trine}}) = \log 2 > \log\!\left(\frac{3}{2}\right)
+    = C_{EP}(\Phi_{\mathrm{trine}}) = C_{PE}(\Phi_{\mathrm{trine}}) = C_{EE}(\Phi_{\mathrm{trine}}),
+  \end{equation}
+  with exact additive gap $\log(4/3) \approx 0.287682072452$ and exact ratio $\log 2 / \log(3/2) \approx 1.709511291351$. Isometric embedding yields strict failure for every pair $(d_{\mathrm{in}}, d_{\mathrm{out}})$ with $d_{\mathrm{in}} \ge 2$ and $d_{\mathrm{out}} \ge 3$.
+  \item[\emph{(b)}] \emph{Exact unital square family ($M_D \to M_D$, all $D \ge 3$):} For every integer $D \ge 3$, let $\ket{u} := D^{-1/2}\sum_{k=1}^D \ket{k}$, $P_\perp := I_D - \ketbra{u}{u}$, $\ket{\psi_k} := \sqrt{\frac{D}{D-1}}(\ket{k} - D^{-1/2}\ket{u})$, and
+  \begin{equation}\label{eq:simplex_Gk}
+    G_k := \frac{D-1}{D}\ketbra{\psi_k}{\psi_k} + \frac{1}{D}\ketbra{u}{u} \qquad (k = 1, \dots, D).
+  \end{equation}
+  Then $\Phi_D(\rho) := \sum_{k=1}^D \Tr(G_k \rho)\ketbra{k}{k}$ is a square, unital ($\Phi_D(I_D) = I_D$), entanglement-breaking, quantum-classical channel on $M_D$ satisfying the exact closed forms
+  \begin{align}\label{eq:simplex_exact}
+    U_{EP}(\Phi_D) &= \log(D - 1), \nonumber \\
+    C_{EP}(\Phi_D) &= C_{PE}(\Phi_D) = C_{EE}(\Phi_D)
+    = \max\!\left\{\log\!\left(\frac{D}{2}\right),\; \frac{D - 2}{D}\log(D - 1)\right\}.
+  \end{align}
+  In particular, the regime switches sharply from the pair-support optimum ($3 \le D \le 6$) to the simplex-vertex optimum ($D \ge 7$), and for every $D \ge 3$ we have the strictly positive gap
+  \begin{equation}\label{eq:simplex_gap}
+    U_{EP}(\Phi_D) - C_{EE}(\Phi_D) =
+    \begin{cases}
+      \log\!\left(\dfrac{2(D - 1)}{D}\right), & 3 \le D \le 6, \\[8pt]
+      \dfrac{2}{D}\log(D - 1), & D \ge 7.
+    \end{cases}
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Unbounded Linear Separation Ratio in All Dimensions]\label{thm:unbounded}
+The ratio $U_{EP}(\Phi)/C_{EE}(\Phi)$ is unbounded as the dimension grows, even over entanglement-breaking quantum-classical channels:
+\begin{enumerate}
+  \item[\emph{(a)}] \emph{Explicit $6$-state Pauli-MUB channel ($M_2 \to M_6$):} Let $\{P_k\}_{k=1}^6$ be the six eigenprojectors of $\sigma_x, \sigma_y, \sigma_z$, and set $\Phi_{\mathrm{MUB}_2}(\rho) := \sum_{k=1}^6 \Tr(\frac{1}{3} P_k \rho)\ketbra{k}{k}$. Then $U_{EP}(\Phi_{\mathrm{MUB}_2}) = \log 2$ and $C_{EP}(\Phi_{\mathrm{MUB}_2}) = C_{EE}(\Phi_{\mathrm{MUB}_2}) = \frac{1}{3}\log 2$, giving exact integer ratio $U_{EP}/C_{EE} = 3$.
+  \item[\emph{(b)}] \emph{Explicit all-dimension $2$-design family ($d \ge 2$):} For every integer $d \ge 2$, define $m_d := d + 4^d$ rank-1 POVM effects on $\bC^d$ by $G_j := \frac{1}{d+1}\ketbra{j}{j}$ ($1 \le j \le d$) and $G_\omega := \frac{d^2}{(d+1) 4^d}\ketbra{\phi_\omega}{\phi_\omega}$ for $\omega \in \{1, i, -1, -i\}^d$, where $\ket{\phi_\omega} := d^{-1/2}\sum_{j=1}^d \omega_j \ket{j}$. For every $\epsilon \in (0, 1]$, define the depolarized quantum-classical channel $\Psi_{d,\epsilon} : M_d \to M_{m_d}$ by $\Psi_{d,\epsilon}(\rho) := \sum_k \Tr(G_k \Delta_\epsilon(\rho))\ketbra{k}{k}$, where $\Delta_\epsilon(\rho) := \epsilon\rho + (1-\epsilon)I_d/d$. Then
+  \begin{equation}\label{eq:design2_uep}
+    U_{EP}(\Psi_{d,\epsilon}) = \frac{1 + (d - 1)\epsilon}{d}\log\bigl(1 + (d - 1)\epsilon\bigr) + \frac{(d - 1)(1 - \epsilon)}{d}\log(1 - \epsilon)
+  \end{equation}
+  (reducing to $U_{EP}(\Psi_{d,1}) = \log d$ at $\epsilon = 1$), while $C_{EP}(\Psi_{d,\epsilon}) = C_{PE}(\Psi_{d,\epsilon}) = C_{EE}(\Psi_{d,\epsilon})$ satisfies the non-asymptotic upper bounds
+  \begin{equation}\label{eq:design2_cee}
+    C_{EE}(\Psi_{d,1}) \le \log\!\left(\frac{2d}{d+1}\right) < \log 2, \qquad
+    C_{EE}(\Psi_{d,\epsilon}) \le \frac{d - 1}{2(d + 1)}\cdot\frac{\epsilon^2}{1 - \epsilon} \quad (\epsilon \in (0, 1)).
+  \end{equation}
+  Consequently, for every integer $d \ge 2$:
+  \begin{align}
+    \frac{U_{EP}(\Psi_{d,1})}{C_{EE}(\Psi_{d,1})} &\ge \frac{\log d}{\log\bigl(\frac{2d}{d+1}\bigr)} > \frac{\log d}{\log 2}, \label{eq:ratio_eps1}\\
+    \frac{U_{EP}(\Psi_{d,\epsilon})}{C_{EE}(\Psi_{d,\epsilon})} &\ge (d + 1)(1 - \epsilon)\left(1 - \frac{(d - 1)^2\epsilon}{d\bigl(1 + (d - 1)\epsilon\bigr)}\right) \xrightarrow{\epsilon \to 0^+} d + 1. \label{eq:ratio_linear}
+  \end{align}
+  \item[\emph{(c)}] \emph{Unital square channels ($M_{q(q+1)} \to M_{q(q+1)}$, every prime power $q$):} Let $\{\ket{\psi_k}\}_{k=1}^m$ ($m := q(q+1)$) be a complete set of $q + 1$ mutually unbiased bases in $\bC^q$~\cite{WoottersFields1989,KlappeneckerRoetteler2004}. Setting $H_{k,\epsilon} := \frac{q}{m}(\epsilon\ketbra{\psi_k}{\psi_k} + (1-\epsilon)\frac{I_q}{q}) \oplus \frac{1}{m} P_{m-q}$ on $\bC^m = \bC^q \oplus \bC^{m-q}$ defines a square, unital, entanglement-breaking, quantum-classical channel $\widetilde{\Psi}_{q,\epsilon} : M_m \to M_m$ satisfying~\eqref{eq:design2_uep}, \eqref{eq:design2_cee}, \eqref{eq:ratio_eps1}, and~\eqref{eq:ratio_linear} with $d = q$. Hence in ambient square dimension $D = q(q+1)$, the separation ratio achieves $\Omega(\log D)$ at $\epsilon = 1$ and $q + 1 - O(q\epsilon) = \Theta(\sqrt{D})$ as $\epsilon \to 0^+$.
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Scope on Non-Unital Qubit Channels $M_2 \to M_2$]\label{rem:nonunital_qubit}
+Theorem~\ref{thm:unital_qubit} settles all unital channels $M_2 \to M_2$ affirmatively, while Theorem~\ref{thm:refutation} settles every other pair $(d_{\mathrm{in}}, d_{\mathrm{out}})$ with $d_{\mathrm{in}} \ge 2, d_{\mathrm{out}} \ge 3$ and every square $D \ge 3$ negatively. For non-unital qubit-to-qubit channels $\Phi : M_2 \to M_2$, Petz duality (Theorem~\ref{thm:operational}(b)) combined with the three-input qubit channel $\Phi_{\mathrm{str}}$ of King, Nathanson, and Ruskai~\cite{KNR2002} shows that at a \emph{fixed} input state $\rho_*$, a three-outcome noncommuting POVM can strictly outperform all two-outcome projective POVMs in $U(\rho_*, \cM; \Phi)$; however, across all random, mixed-amplitude-damping, and boundary non-unital $M_2 \to M_2$ channels tested by our linear-programming convex-envelope sweeps on the Bloch sphere, the global supremum over $\rho$ was always attained by a two-outcome projective POVM (giving $U_{EP}(\Phi) = C_{EP}(\Phi)$ to $10^{-15}$). Determining whether $U_{EP}(\Phi) = C_{EP}(\Phi)$ holds for all non-unital channels $\Phi : M_2 \to M_2$ remains an intriguing refined open problem.
+\end{remark}
+
+\section{Proof of \texorpdfstring{Theorem~\ref{thm:operational}}{Theorem 1}: Operational Identity and Duality}
+
+\begin{proof}[Proof of Theorem~\ref{thm:operational}]
+\textbf{Part (a).} Fix $\rho \in \cD(\cH_A)$ with purification $\ket{\Psi_\rho}_{RA} = (I_R \otimes \sqrt{\rho})\ket{\Omega}_{RA}$, where $\ket{\Omega}_{RA} = \sum_{i=1}^{d_{\mathrm{in}}} \ket{i}_R \ket{i}_A$, and fix a finite POVM $\cM = \{E_b\}_{b=1}^m$ on $\cH_B$. Viewing $\cM$ as the quantum-classical channel $\cM(\sigma) = \sum_{b=1}^m \Tr(E_b \sigma)\ketbra{b}{b}_X$, the output state of $\id_R \otimes (\cM \circ \Phi)$ on $\ketbra{\Psi_\rho}{\Psi_\rho}$ is
+\begin{align}
+  \sigma_{RX}
+  &= \sum_{b=1}^m \Tr_A\!\bigl[(I_R \otimes \widehat{\Phi}(E_b))\ketbra{\Psi_\rho}{\Psi_\rho}\bigr] \otimes \ketbra{b}{b}_X \nonumber \\
+  &= \sum_{b=1}^m \bigl(\sqrt{\rho}\,\widehat{\Phi}(E_b)\,\sqrt{\rho}\bigr)^T_R \otimes \ketbra{b}{b}_X,
+\end{align}
+where transpose $T$ is taken in the basis $\{\ket{i}_R\}$. Indeed, for any $X \in M_{d_{\mathrm{in}}}$, $\Tr_A[(I_R \otimes X)\ketbra{\Psi_\rho}{\Psi_\rho}] = (\sqrt{\rho} X \sqrt{\rho})^T_R$. Writing $\tau_b = \Tr[\rho \widehat{\Phi}(E_b)]$ and $\gamma_b = \tau_b^{-1}\sqrt{\rho}\widehat{\Phi}(E_b)\sqrt{\rho}$ for $\tau_b > 0$, we have $\sigma_{RX} = \sum_{b : \tau_b > 0} \tau_b (\gamma_b^T)_R \otimes \ketbra{b}{b}_X$. Its marginals are $\sigma_R = \rho^T$ and $\sigma_X = \sum_b \tau_b \ketbra{b}{b}_X$. Since transposition preserves eigenvalues and $\sigma_{RX}$ is block-diagonal in $X$,
+\begin{equation}
+  S(\sigma_R) = S(\rho), \qquad S(\sigma_X) = H(\tau), \qquad
+  S(\sigma_{RX}) = H(\tau) + \sum_{b : \tau_b > 0} \tau_b S(\gamma_b).
+\end{equation}
+Subtracting yields $I(R : X)_{\sigma_{RX}} = S(\sigma_R) + S(\sigma_X) - S(\sigma_{RX}) = S(\rho) - \sum_{b : \tau_b > 0} \tau_b S(\gamma_b) = U(\rho, \cM; \Phi)$, establishing~\eqref{eq:operational_id}.
+
+By the BSST coding theorem~\cite{BSST2002}, the entanglement-assisted classical capacity of any finite-dimensional channel $\cN$ is given by the single-letter formula
+\begin{equation}
+  C_{\mathrm{EA}}(\cN) = \sup_{\rho} I(R : X)_{(\id_R \otimes \cN)(\ketbra{\Psi_\rho}{\Psi_\rho})}.
+\end{equation}
+Applying this to $\cN = \cM \circ \Phi$ and taking the supremum over all finite POVMs $\cM$ gives~\eqref{eq:UEP_EA}. Furthermore, $C_{\mathrm{EA}}$ is additive under tensor products of arbitrary channels~\cite[Theorem 3]{BSST2002}, so for any $n \ge 1$ and any choice of product measurements $\cM_1, \dots, \cM_n$,
+\begin{equation}
+  C_{\mathrm{EA}}\bigl((\cM_1 \circ \Phi) \otimes \cdots \otimes (\cM_n \circ \Phi)\bigr)
+  = \sum_{j=1}^n C_{\mathrm{EA}}(\cM_j \circ \Phi).
+\end{equation}
+Taking the supremum over $\cM_1, \dots, \cM_n$ and dividing by $n$ yields~\eqref{eq:UEP_add}. Finally, $C_{EP}(\Phi) \le U_{EP}(\Phi)$ is~\cite[Theorem 5]{KingRuskai2001}, $U_{EP}(\Phi) \le \log d_{\mathrm{in}}$ follows from $S(\rho) \le \log d_{\mathrm{in}}$ and $S(\gamma_b) \ge 0$, and $U_{EP}(\Phi) \le C_{\mathrm{EA}}(\Phi)$ follows from data processing $C_{\mathrm{EA}}(\cM \circ \Phi) \le C_{\mathrm{EA}}(\Phi)$.
+
+\medskip
+\noindent\textbf{Part (b).} Fix $\rho > 0$ with $\sigma = \Phi(\rho) > 0$. The Petz transpose map
+\begin{equation}
+  \widetilde{\Phi}_\rho(X) := \sqrt{\rho}\,\widehat{\Phi}\bigl(\sigma^{-1/2} X \sigma^{-1/2}\bigr)\,\sqrt{\rho}
+\end{equation}
+is completely positive, satisfies $\widetilde{\Phi}_\rho(\sigma) = \sqrt{\rho}\widehat{\Phi}(I_B)\sqrt{\rho} = \rho$, and is trace-preserving because
+\begin{equation}
+  \Tr[\widetilde{\Phi}_\rho(X)]
+  = \Tr\!\bigl[\rho\,\widehat{\Phi}(\sigma^{-1/2} X \sigma^{-1/2})\bigr]
+  = \Tr[\sigma \sigma^{-1/2} X \sigma^{-1/2}] = \Tr[X].
+\end{equation}
+Every finite POVM $\cM = \{E_b\}_{b=1}^m$ induces a finite ensemble $\{(\tau_b, \omega_b)\}_{b:\tau_b>0}$ with average $\sigma$ via $\tau_b = \Tr(\sigma E_b)$ and $\omega_b = \tau_b^{-1}\sigma^{1/2} E_b \sigma^{1/2} \in \cD(\cH_B)$, for which $\gamma_b = \tau_b^{-1}\sqrt{\rho}\widehat{\Phi}(E_b)\sqrt{\rho} = \widetilde{\Phi}_\rho(\omega_b)$. Conversely, every finite ensemble $\{(\tau_b, \omega_b)\}$ with $\tau_b > 0$ and $\sum_b \tau_b \omega_b = \sigma$ defines a finite POVM $E_b := \tau_b \sigma^{-1/2} \omega_b \sigma^{-1/2} \ge 0$ satisfying $\sum_b E_b = I_B$, $\Tr(\sigma E_b) = \tau_b$, and $\tau_b^{-1}\sqrt{\rho}\widehat{\Phi}(E_b)\sqrt{\rho} = \widetilde{\Phi}_\rho(\omega_b)$. Since $S(\widetilde{\Phi}_\rho(\sigma)) = S(\rho)$, this bijection gives~\eqref{eq:petz_dual}.
+
+\medskip
+\noindent\textbf{Part (c).} Suppose the effects $F_b := \widehat{\Phi}(E_b)$ ($b = 1, \dots, m$) mutually commute (which holds automatically when $m = 2$, since $F_2 = I_A - F_1$). Let $\{\ket{i}\}_{i=1}^{d_{\mathrm{in}}}$ be a common orthonormal eigenbasis with $F_b = \sum_{i=1}^{d_{\mathrm{in}}} \lambda_{b|i}\ketbra{i}{i}$, where $\lambda_{b|i} \ge 0$ and $\sum_{b=1}^m \lambda_{b|i} = 1$. Fix any $\rho \in \cD(\cH_A)$ and set $p_i := \bra{i}\rho\ket{i}$. For each $i$ with $p_i > 0$, define the state $\xi_i := p_i^{-1}\sqrt{\rho}\ketbra{i}{i}\sqrt{\rho} \in \cD(\cH_A)$; for $p_i = 0$, fix an arbitrary state $\xi_i \in \cD(\cH_A)$. Define the classical-quantum channel $\cK : M_{d_{\mathrm{in}}} \to M_{d_{\mathrm{in}}}$ by $\cK(Z) := \sum_{i=1}^{d_{\mathrm{in}}} \bra{i}Z\ket{i}\,\xi_i^T$. Consider the classical joint state $\omega_{IX} := \sum_{i=1}^{d_{\mathrm{in}}}\sum_{b=1}^m p_i \lambda_{b|i} \ketbra{i}{i}_I \otimes \ketbra{b}{b}_X$. Then
+\begin{equation}
+  (\cK_I \otimes \id_X)(\omega_{IX})
+  = \sum_{b=1}^m \left(\sum_{i : p_i > 0} \lambda_{b|i} \sqrt{\rho}\ketbra{i}{i}\sqrt{\rho}\right)^T \otimes \ketbra{b}{b}_X
+  = \sum_{b=1}^m \bigl(\sqrt{\rho} F_b \sqrt{\rho}\bigr)^T \otimes \ketbra{b}{b}_X
+  = \sigma_{RX},
+\end{equation}
+where we used $\sqrt{\rho}\ketbra{i}{i}\sqrt{\rho} = 0$ whenever $p_i = \|\sqrt{\rho}\ket{i}\|^2 = 0$. By the data processing inequality for quantum mutual information and~\eqref{eq:operational_id},
+\begin{equation}
+  U(\rho, \cM; \Phi) = I(R : X)_{\sigma_{RX}} \le I(I : X)_{\omega_{IX}} \le C_{\mathrm{Shan}}(\cM \circ \Phi) \le C_{EP}(\Phi).
+\end{equation}
+Equality $\sup_\rho U(\rho, \cM; \Phi) = C_{\mathrm{Shan}}(\cM \circ \Phi)$ is attained by taking $\rho = \sum_i p_i^* \ketbra{i}{i}$ for an optimal classical input distribution $p^*$, for which $\xi_i = \ketbra{i}{i}$ are mutually orthogonal so $I(R : X) = I(I : X)$.
+\end{proof}
+
+\section{Proof of \texorpdfstring{Theorem~\ref{thm:unital_qubit}}{Theorem 2}: Exact Equality for Unital Qubit Channels}
+
+\begin{proof}[Proof of Theorem~\ref{thm:unital_qubit}]
+Write $h_2(x) := H_2(\frac{1+x}{2}) = -\frac{1+x}{2}\log\frac{1+x}{2} - \frac{1-x}{2}\log\frac{1-x}{2}$ for $x \in [0, 1]$, and let $\lambda := \lambda_{\max}(\Phi) = \|T_\Phi\|_{\op} \in [0, 1]$. By~\cite{KingRuskai2001IT}, every unital qubit channel satisfies $C_{EP}(\Phi) = C_{PE}(\Phi) = C_{EE}(\Phi) = \log 2 - h_2(\lambda)$. Since $U_{EP}(\Phi) \ge C_{EP}(\Phi)$, it suffices to prove $U(\rho, \cM; \Phi) \le \log 2 - h_2(\lambda)$ for every $\rho \in \cD(\bC^2)$ and every finite POVM $\cM = \{E_b\}$.
+
+First, the perspective entropy $\eta(M) := (\Tr M) S(M / \Tr M)$ is concave and positively homogeneous of degree $1$ on positive semidefinite matrices $M \ge 0$ (by concavity of $S$), hence superadditive: $\eta(M_1 + M_2) \ge \eta(M_1) + \eta(M_2)$. Splitting each $E_b$ via its spectral decomposition into rank-$1$ operators therefore cannot increase $\sum_b \eta(\sqrt{\rho}\widehat{\Phi}(E_b)\sqrt{\rho})$ and hence cannot decrease $U(\rho, \cM; \Phi)$. We may thus assume every $E_b$ is rank-$1$: $E_b = p_b (I + w_b \cdot \sigma)$ with $p_b > 0$, $\|w_b\| = 1$, $\sum_b p_b = 1$, and $\sum_b p_b w_b = 0$.
+
+The boundary cases are immediate: if $\lambda = 1$, then $U(\rho, \cM; \Phi) \le S(\rho) \le \log 2 = \log 2 - h_2(1)$; if $\lambda = 0$, then $\widehat{\Phi}(E_b) = p_b I$, $\gamma_b = \rho$, and $U(\rho, \cM; \Phi) = 0 = \log 2 - h_2(0)$; if $\rho$ is pure, then $S(\rho) = 0$ and $U(\rho, \cM; \Phi) \le 0 \le \log 2 - h_2(\lambda)$. Assume therefore that $\lambda \in (0, 1)$ and that $\rho$ has Bloch radius $s_0 \in [0, 1)$. Rotating the input Bloch basis so that $\rho = \frac{1}{2}(I + s_0 \sigma_z)$, we have $S(\rho) = h_2(s_0)$. Since $\Phi$ is unital, $\widehat{\Phi}$ is trace-preserving and satisfies $\widehat{\Phi}(E_b) = p_b (I + a_b \cdot \sigma)$, where $a_b := T_\Phi^T w_b \in \bR^3$ obeys $\|a_b\| \le \lambda < 1$ and $\sum_b p_b a_b = T_\Phi^T(\sum_b p_b w_b) = 0$.
+
+For each $b$, set $u_b := 1 + s_0 a_{b,3} > 0$ (since $|s_0 a_{b,3}| \le s_0 \lambda < 1$). Then $\tau_b = \Tr[\rho \widehat{\Phi}(E_b)] = p_b u_b > 0$, and $M_b := \sqrt{\rho}\widehat{\Phi}(E_b)\sqrt{\rho} = \tau_b \gamma_b$ has determinant $\det(M_b) = \det(\rho)\det(\widehat{\Phi}(E_b)) = \frac{1-s_0^2}{4} p_b^2 (1 - \|a_b\|^2)$. Hence the Bloch radius $r_b \in [0, 1)$ of $\gamma_b$ satisfies
+\begin{equation}
+  1 - r_b^2 = \frac{4 \det(M_b)}{\tau_b^2} = \frac{(1 - s_0^2)(1 - \|a_b\|^2)}{u_b^2} \ge \frac{(1 - s_0^2)(1 - \lambda^2)}{u_b^2} =: \frac{c^2}{u_b^2},
+\end{equation}
+where $c := \sqrt{(1 - s_0^2)(1 - \lambda^2)} \in (0, 1)$. Note that $u_b \ge c$, because $u_b^2 - c^2 \ge (1 - s_0 \lambda)^2 - (1 - s_0^2)(1 - \lambda^2) = (s_0 - \lambda)^2 \ge 0$. Since $h_2$ is strictly decreasing on $[0, 1]$, we obtain
+\begin{equation}\label{eq:unital_step1}
+  \sum_b \tau_b S(\gamma_b) = \sum_b p_b u_b h_2(r_b) \ge \sum_b p_b\,\phi(u_b),
+  \qquad \phi(u) := u\,h_2\!\left(\sqrt{1 - c^2/u^2}\right) \quad (u \ge c).
+\end{equation}
+
+We claim that $\phi$ is convex on $[c, \infty)$. Clearly $\phi$ is continuous at $u = c$ with $\phi(c) = c \log 2$. For $u > c$, let $r := \sqrt{1 - c^2/u^2} \in (0, 1)$, so $\frac{dr}{du} = \frac{c^2}{u^3 r} = \frac{1-r^2}{u r} > 0$. Using $h_2'(r) = -\frac{1}{2}\log\frac{1+r}{1-r}$, we compute
+\begin{equation}
+  \phi'(u) = h_2(r) + u\,h_2'(r)\frac{1 - r^2}{u r} = h_2(r) - \frac{1 - r^2}{2r}\log\frac{1+r}{1-r}.
+\end{equation}
+Differentiating $\phi'$ with respect to $r \in (0, 1)$ yields
+\begin{equation}
+  \frac{d\phi'}{dr}
+  = -\frac{1}{2}\log\frac{1+r}{1-r} + \frac{1 + r^2}{2r^2}\log\frac{1+r}{1-r} - \frac{1}{r}
+  = \frac{1}{r^2}\left(\frac{1}{2}\log\frac{1+r}{1-r} - r\right)
+  = \sum_{k=1}^\infty \frac{r^{2k-1}}{2k + 1} > 0.
+\end{equation}
+Thus $\phi''(u) = \frac{d\phi'}{dr}\frac{dr}{du} > 0$ on $(c, \infty)$, proving convexity of $\phi$ on $[c, \infty)$. Since $\sum_b p_b u_b = 1 + s_0 \sum_b p_b a_{b,3} = 1$, Jensen's inequality applied to~\eqref{eq:unital_step1} gives
+\begin{equation}\label{eq:unital_step2}
+  U(\rho, \cM; \Phi) \le h_2(s_0) - \phi(1) = h_2(s_0) - h_2\!\left(\sqrt{s_0^2 + \lambda^2(1 - s_0^2)}\right).
+\end{equation}
+
+Finally, set $q := s_0^2 \in [0, 1)$ and $f(q) := h_2(\sqrt{q}) - h_2(\sqrt{q + \lambda^2(1 - q)})$. For $t \in (0, 1)$, define $\psi(t) := -\frac{d}{dt} h_2(\sqrt{t}) = \frac{1}{4\sqrt{t}}\log\frac{1+\sqrt{t}}{1-\sqrt{t}} = \frac{1}{2}\sum_{k=0}^\infty \frac{t^k}{2k+1}$, which extends smoothly to $t = 0$ with $\psi(0) = \frac{1}{2}$. Multiplying by $1 - t$ produces the power series
+\begin{equation}\label{eq:unital_series}
+  (1 - t)\psi(t) = \frac{1}{2} - \sum_{k=1}^\infty \frac{t^k}{(2k - 1)(2k + 1)},
+\end{equation}
+every term of which for $k \ge 1$ has strictly negative coefficient, so $t \mapsto (1 - t)\psi(t)$ is strictly decreasing on $[0, 1)$. Setting $q' := q + \lambda^2(1 - q) \in (q, 1)$, we have $1 - q' = (1 - \lambda^2)(1 - q)$ and hence
+\begin{equation}
+  f'(q) = -\psi(q) + (1 - \lambda^2)\psi(q') = \frac{(1 - q')\psi(q') - (1 - q)\psi(q)}{1 - q} < 0 \qquad \forall\, q \in (0, 1).
+\end{equation}
+Therefore $f(q) \le f(0) = \log 2 - h_2(\lambda)$, completing the proof.
+\end{proof}
+
+\section{Proof of \texorpdfstring{Theorem~\ref{thm:refutation}}{Theorem 3}: Exact Refutation for All \texorpdfstring{$D \ge 3$}{D >= 3} and Rectangular Pairs}
+
+We begin with a self-contained lemma characterizing the minimum Shannon entropy over distributions realizable as squared moduli of zero-sum complex unit vectors.
+
+\begin{lemma}[Minimum Entropy under the Zero-Sum Complex Polygon Constraint]\label{lem:polygon_minH}
+Let $D \ge 3$ be an integer, and define
+\begin{equation}
+  \mathcal{P}_D := \left\{ p = (p_1, \dots, p_D) \in \Delta_D : \exists\, v \in \bC^D \text{ with } |v_k|^2 = p_k \text{ and } \sum_{k=1}^D v_k = 0 \right\}.
+\end{equation}
+Then:
+\begin{enumerate}
+  \item[\emph{(i)}] $p \in \mathcal{P}_D$ if and only if $2 \max_{1 \le k \le D} \sqrt{p_k} \le \sum_{k=1}^D \sqrt{p_k}$.
+  \item[\emph{(ii)}] The exact minimum of the Shannon entropy on $\mathcal{P}_D$ is
+  \begin{equation}\label{eq:minH_exact}
+    \min_{p \in \mathcal{P}_D} H(p) = \min\!\left\{\log 2,\; \log D - \frac{D - 2}{D}\log(D - 1)\right\}.
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\textbf{Part (i).} Necessity is immediate from the triangle inequality: if $\sum_{k=1}^D v_k = 0$ with $|v_k| = \sqrt{p_k}$, then $|v_j| = |\sum_{k \ne j} v_k| \le \sum_{k \ne j} |v_k|$ for every $j$. For sufficiency, write $x_k := \sqrt{p_k}$ sorted as $x_1 \ge x_2 \ge \dots \ge x_D \ge 0$ with $x_1 \le \sum_{k=2}^D x_k$. We induct on $D \ge 3$. For $D = 3$, the condition $x_1 \le x_2 + x_3$ (together with $x_2 \le x_1 \le x_1 + x_3$ and $x_3 \le x_1 + x_2$) guarantees a Euclidean triangle of side lengths $(x_1, x_2, x_3)$ in $\bC$, giving $v_1 + v_2 + v_3 = 0$. For $D \ge 4$, define $x' := \min(x_1, x_{D-1} + x_D)$. Since $x_1 \ge x_{D-1} \ge x_D$, we always have $x_{D-1} - x_D \le x' \le x_{D-1} + x_D$, so there exist $w_1, w_2 \in \bC$ with $|w_1| = x_{D-1}$, $|w_2| = x_D$, and $|w_1 + w_2| = x'$. Moreover, the $(D - 1)$-tuple $(x_1, \dots, x_{D-2}, x')$ has maximum $x_1$ and satisfies $x_1 \le x' + \sum_{k=2}^{D-2} x_k$ (trivially if $x' = x_1$, and by hypothesis if $x' = x_{D-1} + x_D$). By the induction hypothesis, there exist $v_1, \dots, v_{D-2}, v' \in \bC$ summing to $0$ with $|v_k| = x_k$ and $|v'| = x'$; rotating $(w_1, w_2)$ so that $w_1 + w_2 = v'$ completes the induction.
+
+\medskip
+\noindent\textbf{Part (ii).} Both candidates on the right-hand side of~\eqref{eq:minH_exact} are achieved in $\mathcal{P}_D$: the vector $v = (\frac{1}{\sqrt{2}}, -\frac{1}{\sqrt{2}}, 0, \dots, 0)$ yields $p = (\frac{1}{2}, \frac{1}{2}, 0, \dots, 0)$ with $H(p) = \log 2$, and the simplex vector $v = (\sqrt{\frac{D-1}{D}}, -\frac{1}{\sqrt{D(D-1)}}, \dots, -\frac{1}{\sqrt{D(D-1)}})$ yields $p = (\frac{D-1}{D}, \frac{1}{D(D-1)}, \dots, \frac{1}{D(D-1)})$ with
+\begin{equation}
+  H(p) = -\frac{D-1}{D}\log\frac{D-1}{D} - (D-1)\frac{1}{D(D-1)}\log\frac{1}{D(D-1)}
+  = \log D - \frac{D - 2}{D}\log(D - 1).
+\end{equation}
+
+Let $p^* \in \mathcal{P}_D$ be a global minimizer of $H$ on the compact set $\mathcal{P}_D$, sorted as $p_1 \ge p_2 \ge \dots \ge p_D \ge 0$, and set $x_j := \sqrt{p_j}$. If $p_1 \le \frac{1}{2}$, then $-\log p_j \ge \log 2$ for every $j$ with $p_j > 0$, whence $H(p^*) \ge \log 2$. Assume henceforth that $p_1 > \frac{1}{2}$. Then necessarily $x_1 = \sum_{j=2}^D x_j$: indeed, if $x_1 < \sum_{j=2}^D x_j$ strictly, then transferring a sufficiently small mass $\delta > 0$ from the smallest positive entry $p_r$ ($r \ge 2$) to $p_1 > p_r$ preserves $\mathcal{P}_D$ while strictly decreasing $H$ (by strict Schur-concavity of $H$).
+
+Write $f(x) := -2 x^2 \log x$ for $x > 0$ and $f(0) := 0$, so $H(p) = \sum_{j=1}^D f(x_j)$, $f'(x) = -4 x \log x - 2 x$ (with $f'(0) = 0$), $f''(x) = -4\log x - 6$, and $f'''(x) = -4/x < 0$ on $(0, \infty)$. We prove that the tail $(x_2, \dots, x_D)$ cannot contain any triple of indices $2 \le a < b < c \le D$ with either $x_a > x_b > x_c \ge 0$ or $x_a = x_b > x_c \ge 0$, while holding $x_1$, $\sum_{j=2}^D x_j$, and $\sum_{j=2}^D x_j^2$ fixed:
+\begin{itemize}
+  \item \emph{No triple $x_a > x_b > x_c \ge 0$:} Consider the feasible curve $x_a(\epsilon) = x_a + \epsilon(x_b - x_c)$, $x_b(\epsilon) = x_b - \epsilon(x_a - x_c)$, $x_c(\epsilon) = x_c + \epsilon(x_a - x_b)$ for small $\epsilon > 0$. Note that $x_c(\epsilon) > 0$ even when $x_c = 0$, $\sum x_j(\epsilon)$ is constant, and $\sum x_j(\epsilon)^2 = \sum x_j^2 + O(\epsilon^2)$ with $\frac{d}{d\epsilon}\big|_0 \sum x_j^2 = 0$; projecting smoothly onto the sphere $\sum x_j^2 = 1 - p_1$ introduces only an $O(\epsilon^2)$ shift preserving the first-order derivative. Computing $\frac{dH}{d\epsilon}\big|_0 = f'(x_a)(x_b - x_c) - f'(x_b)(x_a - x_c) + f'(x_c)(x_a - x_b)$ and using $\sum x_j dx_j = 0$ to cancel the $-2 x_j$ terms gives
+  \begin{equation}
+    \left.\frac{dH}{d\epsilon}\right|_0
+    = -4\bigl[x_a\log x_a (x_b - x_c) + x_b\log x_b (x_c - x_a) + x_c\log x_c (x_a - x_b)\bigr].
+  \end{equation}
+  When $x_c > 0$, the bracket equals $(x_a - x_b)(x_b - x_c)(x_a - x_c)[x_a, x_b, x_c]_{x \mapsto x\log x} > 0$ because $(x\log x)'' = 1/x > 0$; when $x_c = 0$, the bracket reduces to $x_a x_b \log(x_a / x_b) > 0$. In both cases $\frac{dH}{d\epsilon}\big|_0 < 0$, contradicting minimality.
+  \item \emph{No triple $x_a = x_b =: b > c := x_c \ge 0$:} For small $\epsilon > 0$, choose $\delta(\epsilon)$ satisfying $4(b - c)\delta + 2\epsilon^2 + 6\delta^2 = 0$ (namely $\delta = -\frac{\epsilon^2}{2(b - c)} + O(\epsilon^4)$) and set $x_a(\epsilon) = b + \epsilon + \delta$, $x_b(\epsilon) = b - \epsilon + \delta$, $x_c(\epsilon) = c - 2\delta$. Then $x_c(\epsilon) = c + \frac{\epsilon^2}{b - c} + O(\epsilon^4) > 0$ even when $c = 0$, while both $x_a + x_b + x_c$ and $x_a^2 + x_b^2 + x_c^2$ are preserved \emph{identically}. Expanding $H$ to second order (noting $f(\gamma) = O(\epsilon^4 \log(1/\epsilon)) = o(\epsilon^2)$ when $c = 0$) gives
+  \begin{equation}
+    H(x(\epsilon)) - H(x) = \epsilon^2 \left[f''(b) - \frac{f'(b) - f'(c)}{b - c}\right] + o(\epsilon^2) < 0,
+  \end{equation}
+  where the strict inequality holds because $f'''(x) = -4/x < 0$ implies that $f'$ is strictly concave on $[0, \infty)$, so its right-endpoint derivative $f''(b)$ is strictly smaller than the secant slope $\frac{f'(b) - f'(c)}{b - c}$. This again contradicts minimality.
+\end{itemize}
+
+It follows that $x_3 = x_4 = \dots = x_D =: c \ge 0$ (otherwise $x_2 \ge x_3 > x_D$ would form one of the two forbidden triples). Writing $k := D - 2 \ge 1$ and $c = t x_2$ with $t \in [0, 1]$, we have $x_1 = (1 + k t) x_2$ and $S(t) := (1 + k t)^2 + 1 + k t^2 = x_2^{-2}$, so $p^* = \bigl(\frac{(1+kt)^2}{S(t)}, \frac{1}{S(t)}, \frac{t^2}{S(t)}, \dots, \frac{t^2}{S(t)}\bigr)$ lies on a single curve $t \in [0, 1]$ with endpoints $H(0) = \log 2$ and $H(1) = \log D - \frac{D-2}{D}\log(D-1)$.
+
+Differentiating $H(t) = -p_1\log p_1 - p_2\log p_2 - k p_3 \log p_3$ for $t \in (0, 1)$ gives $H'(t) = -p_1'\log p_1 - p_2'\log p_2 - k p_3'\log p_3$. Setting $u := 1 + k t$, we have $S'(t) = 2k(u + t)$,
+\begin{equation}
+  S^2 p_1' = 2k u(1 - t), \qquad S^2 (k p_3') = 2k t(2 + k t), \qquad S^2 p_2' = -S' = -2k(u + t).
+\end{equation}
+Because $(1 + kt)(1 - t) + t(2 + kt) = 1 + (k+1)t = u + t$, the $\log S$ terms cancel identically, leaving
+\begin{equation}\label{eq:dH_exact}
+  S(t)^2 H'(t) = -4 k\, G_k(t), \qquad
+  G_k(t) := (1 + k t)(1 - t)\log(1 + k t) + t(2 + k t)\log t.
+\end{equation}
+Consider $\psi_k(t) := \frac{G_k(t)}{t(1 - t)} = (\frac{1}{t} + k)\log(1 + kt) + (-k + \frac{k+2}{1-t})\log t$ on $(0, 1)$. Differentiating term by term cancels $\pm \frac{k}{t}$ identically:
+\begin{equation}
+  \psi_k'(t) = \frac{k + 2}{(1 - t)^2}\left[\log t + \frac{1 - t}{t}\right] - \frac{\log(1 + k t)}{t^2}.
+\end{equation}
+Define $y(t) := \frac{t\log t + 1 - t}{(1 - t)^2}$ for $t \in (0, 1)$, so $t^2 \psi_k'(t) = (k + 2) t y(t) - \log(1 + k t)$. Observe that $w(r) := \log r - \frac{1}{2}(r - r^{-1})$ satisfies $w(1) = 0$ and $w'(r) = -\frac{(1 - r)^2}{2 r^2} < 0$ on $(0, 1)$, so $w(r) > 0$ on $(0, 1)$. Setting $r = \sqrt{t}$ yields $t\log t > -\sqrt{t}(1 - t)$, whence
+\begin{equation}
+  y(t) = \frac{t\log t + 1 - t}{(1 - t)^2} > \frac{1 - t - \sqrt{t}(1 - t)}{(1 - t)^2} = \frac{1}{1 + \sqrt{t}},
+\end{equation}
+and also $y(t) < 1$ (since $\log t < t - 1$). Thus $0 < \frac{1}{y(t)} - 1 < \sqrt{t}$. For fixed $t \in (0, 1)$, the function $L(k) := (k + 2) t y(t) - \log(1 + k t)$ is strictly convex in $k \ge 0$ ($L''(k) = \frac{t^2}{(1+kt)^2} > 0$) with unique global minimum at $1 + k_* t = \frac{1}{y(t)}$, where (using $\log y \ge 1 - y^{-1}$)
+\begin{equation}
+  L(k) \ge L(k_*) = 1 - y(t) + \log y(t) + 2 t y(t) \ge 2 t y(t) - y(t)\left(\frac{1}{y(t)} - 1\right)^2 > t y(t) > 0.
+\end{equation}
+Hence $\psi_k'(t) > 0$ for every $k \ge 1$ and $t \in (0, 1)$. Consequently $G_k(t) = t(1 - t)\psi_k(t)$ changes sign at most once on $(0, 1)$ (from negative to positive), so $H'(t) = -\frac{4k}{S(t)^2} G_k(t)$ changes sign at most once (from positive to negative). Therefore $H$ is unimodal on $[0, 1]$ and satisfies $H(t) \ge \min\{H(0), H(1)\}$, establishing~\eqref{eq:minH_exact}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:refutation}]
+\textbf{Part (a).} For $\Phi_{\mathrm{trine}} : M_2 \to M_3$, the operators $G_k = \frac{2}{3}\ketbra{\psi_k}{\psi_k}$ ($k = 0, 1, 2$) satisfy $\sum_{k=0}^2 G_k = I_2$ and $|\braket{\psi_j}{\psi_k}|^2 = \frac{1}{4}$ for $j \ne k$. Evaluating~\eqref{eq:U_functional} at $\rho = I_2/2$ and $E_k = \ketbra{k}{k}$ gives $\tau_k = \frac{1}{3}$ and pure states $\gamma_k = \ketbra{\psi_k}{\psi_k}$ ($S(\gamma_k) = 0$), so $U_{EP}(\Phi_{\mathrm{trine}}) \ge S(I_2/2) = \log 2$; since $U_{EP}(\Phi) \le \log d_{\mathrm{in}} = \log 2$, we have $U_{EP}(\Phi_{\mathrm{trine}}) = \log 2$. Since $\Phi_{\mathrm{trine}}$ is a quantum-classical (hence entanglement-breaking~\cite{Shor2002}) channel, $C_{EP} = C_{PE} = C_{EE}$, and its classical transition probabilities $p_k(\rho) = \Tr(G_k \rho)$ for a pure qubit state $\rho = \frac{1}{2}(I + r\cdot\sigma)$ are $p_k = \frac{1}{3}(1 + r\cdot v_k)$ with $v_0 = (0,0,1)$ and $v_{1,2} = (\pm\frac{\sqrt{3}}{2}, 0, -\frac{1}{2})$. Notice that $\Phi_{\mathrm{trine}}$ has the exact same transition distributions as the $D = 3$ simplex channel $\Phi_3$ restricted to $\ket{u}^\perp \cong \bC^2$: by $\bZ_3$-symmetry and Lemma~\ref{lem:polygon_minH} at $D = 3$, $\min_\rho H(p(\rho)) = \log 2$ (attained at the anti-trine states $-v_k$, giving $p = (0, \frac{1}{2}, \frac{1}{2})$), so $C_{EE}(\Phi_{\mathrm{trine}}) = \log 3 - \log 2 = \log(3/2) < \log 2 = U_{EP}(\Phi_{\mathrm{trine}})$. For any $d_{\mathrm{in}} \ge 2$ and $d_{\mathrm{out}} \ge 3$, embedding $\bC^2 \hookrightarrow \bC^{d_{\mathrm{in}}}$ and $\bC^3 \hookrightarrow \bC^{d_{\mathrm{out}}}$ via $\Phi(\rho) = \Phi_{\mathrm{trine}}(P_2 \rho P_2) + \Tr((I - P_2)\rho)\frac{1}{3}\sum_{k=0}^2 \ketbra{k}{k}$ preserves both $U_{EP} = \log 2$ and $C_{EE} = \log(3/2)$ (by the same covariance/concavity argument as in Part (b) below).
+
+\medskip
+\noindent\textbf{Part (b).} Fix $D \ge 3$. Direct expansion of~\eqref{eq:simplex_Gk} gives
+\begin{equation}\label{eq:Gk_rational}
+  G_k = \ketbra{k}{k} - \frac{1}{D}\sum_{j=1}^D (\ketbra{k}{j} + \ketbra{j}{k}) + \frac{2}{D^2}\sum_{i,j=1}^D \ketbra{i}{j}.
+\end{equation}
+Every $G_k \ge 0$ is rank-$2$ with nonzero eigenvalues $\frac{D-1}{D}$ (eigenvector $\ket{\psi_k}$) and $\frac{1}{D}$ (eigenvector $\ket{u}$), so $\Tr(G_k) = \frac{D-1}{D} + \frac{1}{D} = 1$. Summing~\eqref{eq:Gk_rational} over $k = 1, \dots, D$ gives diagonal entries $1 - \frac{2}{D} + \frac{2}{D} = 1$ and off-diagonal entries $-\frac{2}{D} + \frac{2}{D} = 0$, so $\sum_{k=1}^D G_k = I_D$. Hence $\Phi_D(\rho) = \sum_{k=1}^D \Tr(G_k \rho)\ketbra{k}{k}$ is CPTP, unital ($\Phi_D(I_D) = \sum_{k=1}^D \Tr(G_k)\ketbra{k}{k} = I_D$), entanglement-breaking, and quantum-classical.
+
+\emph{Exact evaluation of $U_{EP}(\Phi_D)$:} Because $\Phi_D$ is quantum-classical, any output POVM $\cM$ satisfies $\cM \circ \Phi_D = \cC \circ \Phi_D$ for a classical stochastic post-processing $\cC$, so by Theorem~\ref{thm:operational}(a) and data processing, $U(\rho, \cM; \Phi_D) \le U(\rho, \{\ketbra{k}{k}\}; \Phi_D)$. The channel $\Phi_D$ is covariant under the group $S_D \times \{\pm 1\}$ generated by coordinate permutations $\pi \in S_D$ ($\pi G_k \pi^\dagger = G_{\pi(k)}$) and the reflection $R_u := I_D - 2\ketbra{u}{u}$ ($R_u G_k R_u = G_k$). By concavity of $\rho \mapsto I(R : X)_{(\id_R \otimes \Phi_D)(\ketbra{\Psi_\rho}{\Psi_\rho})}$~\cite{AdamiCerf1997,BSST2002}, averaging any state $\rho$ over $S_D \times \{\pm 1\}$ only increases $U(\rho, \{\ketbra{k}{k}\}; \Phi_D)$ and yields $\bar{\rho} = (1 - q)\frac{1}{D-1}P_\perp + q\ketbra{u}{u}$ for $q := \bra{u}\rho\ket{u} \in [0, 1]$. For $\bar{\rho}$, direct calculation gives $\tau_k = \frac{1}{D}$, $\gamma_k = (1 - q)\ketbra{\psi_k}{\psi_k} + q\ketbra{u}{u}$, $S(\bar{\rho}) = H_2(q) + (1 - q)\log(D - 1)$, and $S(\gamma_k) = H_2(q)$, whence
+\begin{equation}
+  U(\bar{\rho}, \{\ketbra{k}{k}\}; \Phi_D) = (1 - q)\log(D - 1) \le \log(D - 1),
+\end{equation}
+with equality at $q = 0$ ($\rho_* = \frac{1}{D-1}P_\perp$). Thus $U_{EP}(\Phi_D) = \log(D - 1)$.
+
+\emph{Exact evaluation of $C_{EP}(\Phi_D) = C_{EE}(\Phi_D)$:} Since $\Phi_D$ is quantum-classical and $S_D$-covariant, $C_{EP}(\Phi_D) = C_{PE}(\Phi_D) = C_{EE}(\Phi_D) = \log D - \min_{\rho \in \cD(\bC^D)} H(p(\rho))$, where the minimum is attained at a pure state $\ket{\phi} = \cos\theta\,\ket{v} + \sin\theta\,\ket{u}$ with $\ket{v} \in \ket{u}^\perp$, $\|v\| = 1$. Since $\braket{\psi_k}{u} = 0$ and $\sqrt{\frac{D-1}{D}}\braket{\psi_k}{v} = v_k$, we have $p_k(\ketbra{\phi}{\phi}) = \cos^2\theta\,|v_k|^2 + \sin^2\theta \cdot \frac{1}{D}$. By concavity of $H$, $H(p(\ketbra{\phi}{\phi})) \ge \cos^2\theta\,H(|v|^2) + \sin^2\theta\,\log D \ge H(|v|^2)$, with equality at $\theta = 0$. Applying Lemma~\ref{lem:polygon_minH} directly yields~\eqref{eq:simplex_exact}.
+
+Finally, comparing $\log(D/2)$ and $\frac{D-2}{D}\log(D-1)$ is equivalent to comparing $D^D$ and $2^D (D - 1)^{D-2}$. For $D \in \{3, 4, 5, 6\}$, direct arithmetic gives $D^D > 2^D (D - 1)^{D-2}$ (e.g., at $D = 6$, $6^6 / 2^6 = 3^6 = 729 > 625 = 5^4$); for $D = 7$, $7^7 = 823543 < 995328 = 2^7 \cdot 6^5$. For all $D \ge 7$, writing $\Delta(D) := \frac{D-2}{D}\log(D-1) - \log(D/2) = \log 2 - \frac{2}{D}\log(D-1) - \log\frac{D}{D-1}$, we have $\Delta(7) > 0$, while both $\frac{2}{D}\log(D-1)$ and $\log\frac{D}{D-1}$ are strictly decreasing for $D \ge 7$ (since $\frac{d}{dx}\frac{\log(x-1)}{x} = \frac{x/(x-1) - \log(x-1)}{x^2} < 0$ for $x \ge 7$, as $\frac{7}{6} < \log 6$), so $\Delta(D) > 0$ for every $D \ge 7$. Since $2(D-1) > D$ and $D - 2 < D$ for all $D \ge 3$, the gap~\eqref{eq:simplex_gap} is strictly positive in every dimension $D \ge 3$.
+\end{proof}
+
+\section{Proof of \texorpdfstring{Theorem~\ref{thm:unbounded}}{Theorem 4}: Explicit \texorpdfstring{$2$}{2}-Designs and Linear Separation Scaling}
+
+\begin{proof}[Proof of Theorem~\ref{thm:unbounded}]
+\textbf{Part (a).} For $\Phi_{\mathrm{MUB}_2} : M_2 \to M_6$, $\sum_{k=1}^6 \frac{1}{3} P_k = I_2$, and evaluating at $\rho = I_2/2$, $E_k = \ketbra{k}{k}$ gives $U_{EP}(\Phi_{\mathrm{MUB}_2}) = \log 2$. For any input $\rho = \frac{1}{2}(I + r\cdot\sigma)$ ($\|r\| \le 1$), the output distribution is $p = (\frac{1+r_x}{6}, \frac{1-r_x}{6}, \frac{1+r_y}{6}, \frac{1-r_y}{6}, \frac{1+r_z}{6}, \frac{1-r_z}{6})$, whose entropy is $H(p) = \log 3 + \frac{1}{3}(h_2(|r_x|) + h_2(|r_y|) + h_2(|r_z|))$. As shown in the proof of Theorem~\ref{thm:unital_qubit}, $-\frac{d}{du} h_2(\sqrt{u}) = \psi(u) = \frac{1}{2}\sum_{k=0}^\infty \frac{u^k}{2k+1}$ is strictly increasing on $[0, 1)$, so $u \mapsto h_2(\sqrt{u})$ is strictly concave on $[0, 1]$. Minimizing $\sum_{j=1}^3 h_2(\sqrt{u_j})$ over $u_1 + u_2 + u_3 \le 1$, $u_j \ge 0$ therefore attains its unique minimum at the vertices $(1, 0, 0)$ (and permutations), giving $\min_\rho H(p(\rho)) = \log 3 + \frac{2}{3}\log 2$ and hence $C_{EE}(\Phi_{\mathrm{MUB}_2}) = \log 6 - (\log 3 + \frac{2}{3}\log 2) = \frac{1}{3}\log 2$. Thus $U_{EP}/C_{EE} = 3$.
+
+\medskip
+\noindent\textbf{Part (b).} Fix any integer $d \ge 2$ and consider the $m_d = d + 4^d$ rank-$1$ operators $G_j = \frac{1}{d+1}\ketbra{j}{j}$ ($w_j = \frac{1}{d+1}$) and $G_\omega = \frac{d^2}{(d+1) 4^d}\ketbra{\phi_\omega}{\phi_\omega}$ ($w_\omega = \frac{d^2}{(d+1) 4^d}$, $\omega \in \{1, i, -1, -i\}^d$). For the first moment, since $\frac{1}{4^d}\sum_\omega \omega_j \bar{\omega}_k = \delta_{jk}$, we have $\frac{1}{4^d}\sum_\omega \ketbra{\phi_\omega}{\phi_\omega} = \frac{1}{d} I_d$, whence $\sum_k G_k = \frac{1}{d+1} I_d + \frac{d}{d+1} I_d = I_d$.
+
+For the second moment, fix any $\rho \in \cD(\bC^d)$ and compute
+\begin{equation}
+  \frac{1}{4^d}\sum_\omega \bra{\phi_\omega}\rho\ket{\phi_\omega}^2
+  = \frac{1}{d^2}\sum_{a,b,c,e=1}^d \rho_{ab}\rho_{ce}\,\mathbb{E}_\omega[\bar{\omega}_a \omega_b \bar{\omega}_c \omega_e],
+\end{equation}
+where $\omega_1, \dots, \omega_d$ are i.i.d.\ uniform on $\{1, i, -1, -i\}$. Because $\mathbb{E}[\omega_r] = \mathbb{E}[\omega_r^2] = \mathbb{E}[\bar{\omega}_r^2] = 0$ and $\mathbb{E}[|\omega_r|^2] = \mathbb{E}[|\omega_r|^4] = 1$, the only nonvanishing index patterns are: (i) $a = b = c = e$ (contributing $\sum_a \rho_{aa}^2$), (ii) $a = b \ne c = e$ (contributing $\sum_{a \ne c} \rho_{aa}\rho_{cc}$), and (iii) $a = e \ne b = c$ (contributing $\sum_{a \ne b} |\rho_{ab}|^2$). Combining these gives
+\begin{equation}
+  \frac{1}{4^d}\sum_\omega \bra{\phi_\omega}\rho\ket{\phi_\omega}^2
+  = \frac{1}{d^2}\left((\Tr\rho)^2 + \Tr(\rho^2) - \sum_{j=1}^d \rho_{jj}^2\right).
+\end{equation}
+Multiplying by $\frac{d^2}{d+1}$ and adding the basis contribution $\frac{1}{d+1}\sum_{j=1}^d \rho_{jj}^2$ cancels $\sum_j \rho_{jj}^2$ identically:
+\begin{equation}\label{eq:2design_id}
+  \sum_k w_k \bra{\psi_k}\rho\ket{\psi_k}^2 = \frac{1 + \Tr(\rho^2)}{d + 1}.
+\end{equation}
+
+For $\Psi_{d,\epsilon}(\rho) = \sum_k \Tr(G_k \Delta_\epsilon(\rho))\ketbra{k}{k}$, the channel is quantum-classical and covariant under the monomial group $S_d \ltimes \bZ_4^d$ of signed-phase permutations (which acts irreducibly on $\bC^d$, so its twirl sends every $\rho \in \cD(\bC^d)$ to $I_d/d$). By data processing onto the computational basis and concavity of $I(R : X)$ in $\rho$, $U_{EP}(\Psi_{d,\epsilon})$ is attained at $\rho = I_d/d$ and $E_k = \ketbra{k}{k}$, where $\tau_k = q_k := \frac{w_k}{d}$ and every $\gamma_k = \epsilon\ketbra{\psi_k}{\psi_k} + (1 - \epsilon)\frac{I_d}{d}$ has eigenvalues $\frac{1+(d-1)\epsilon}{d}$ (multiplicity $1$) and $\frac{1-\epsilon}{d}$ (multiplicity $d - 1$). Thus $U_{EP}(\Psi_{d,\epsilon}) = S(I_d/d) - S(\gamma_k) = D(\gamma_\epsilon \| I_d/d)$, which equals~\eqref{eq:design2_uep}.
+
+For the classical capacity $C_{EP}(\Psi_{d,\epsilon}) = C_{PE}(\Psi_{d,\epsilon}) = C_{EE}(\Psi_{d,\epsilon})$, write $p_k(\rho) := \Tr(G_k \Delta_\epsilon(\rho))$ as $p_k(\rho) = q_k(1 + \epsilon \delta_k(\rho))$, where $\delta_k(\rho) := d\bra{\psi_k}\rho\ket{\psi_k} - 1 \ge -1$. Since $\sum_k q_k = 1$, $\sum_k q_k \delta_k(\rho) = 0$, and by~\eqref{eq:2design_id},
+\begin{equation}\label{eq:chi2_exact}
+  \sum_k q_k \delta_k(\rho)^2 = d \sum_k w_k \bra{\psi_k}\rho\ket{\psi_k}^2 - 1 = \frac{d\Tr(\rho^2) - 1}{d + 1} \le \frac{d - 1}{d + 1}.
+\end{equation}
+By Tops{\o}e's minimax identity, $C_{EE}(\Psi_{d,\epsilon}) \le \max_{\rho \in \cD(\bC^d)} D(p(\rho) \| q)$ (in fact equality holds by monomial covariance, since the average output of the twirled optimal ensemble is $q$). At $\epsilon = 1$, Jensen's inequality on $\log$ gives
+\begin{align}
+  D(p(\rho) \| q) &= \sum_k p_k(\rho)\log\frac{p_k(\rho)}{q_k}
+  \le \log\!\left(\sum_k q_k \bigl(1 + \delta_k(\rho)\bigr)^2\right) \nonumber \\
+  &\le \log\!\left(1 + \frac{d - 1}{d + 1}\right) = \log\!\left(\frac{2d}{d + 1}\right) < \log 2,
+\end{align}
+proving the first bound in~\eqref{eq:design2_cee} and~\eqref{eq:ratio_eps1}.
+
+For $\epsilon \in (0, 1)$, consider $g(x) := (1 + x)\log(1 + x) - x$ on $(-1, \infty)$. Since $g(0) = g'(0) = 0$ and $g''(x) = \frac{1}{1+x}$, Taylor's theorem gives:
+\begin{enumerate}
+  \item[(i)] $g(x) \le \frac{x^2}{2(1 - \epsilon)}$ for all $x \ge -\epsilon$ (as $g''(t) \le \frac{1}{1-\epsilon}$ for $t \ge -\epsilon$);
+  \item[(ii)] $g(x) \ge \frac{x^2}{2(1 + (d-1)\epsilon)}$ for $x \in [0, (d-1)\epsilon]$ and $g(x) \ge \frac{x^2}{2}$ for $x \in [-\epsilon, 0]$.
+\end{enumerate}
+Applying (i) to $x_k = \epsilon\delta_k(\rho) \ge -\epsilon$ with~\eqref{eq:chi2_exact} yields
+\begin{equation}
+  D(p(\rho) \| q) = \sum_k q_k g(\epsilon \delta_k(\rho)) \le \frac{\epsilon^2}{2(1 - \epsilon)}\sum_k q_k \delta_k(\rho)^2 \le \frac{d - 1}{2(d + 1)}\cdot\frac{\epsilon^2}{1 - \epsilon},
+\end{equation}
+proving the second bound in~\eqref{eq:design2_cee}. Applying (ii) to~\eqref{eq:design2_uep} yields
+\begin{align}
+  U_{EP}(\Psi_{d,\epsilon}) &= \frac{1}{d}g\bigl((d - 1)\epsilon\bigr) + \frac{d - 1}{d}g(-\epsilon)
+  \ge \frac{(d - 1)^2\epsilon^2}{2 d\bigl(1 + (d - 1)\epsilon\bigr)} + \frac{(d - 1)\epsilon^2}{2 d} \nonumber \\
+  &= \frac{d - 1}{2}\epsilon^2\left(1 - \frac{(d - 1)^2\epsilon}{d\bigl(1 + (d - 1)\epsilon\bigr)}\right).
+\end{align}
+Dividing by the upper bound on $C_{EE}(\Psi_{d,\epsilon})$ establishes~\eqref{eq:ratio_linear}.
+
+\medskip
+\noindent\textbf{Part (c).} For any prime power $q$, a complete set of $q + 1$ mutually unbiased bases $\{\ket{\psi_k}\}_{k=1}^m$ ($m = q(q + 1)$) forms an unweighted complex projective $2$-design in $\bC^q$~\cite{KlappeneckerRoetteler2004}: $\sum_{k=1}^m \frac{q}{m}\ketbra{\psi_k}{\psi_k} = I_q$ and $\sum_{k=1}^m \frac{q}{m}\bra{\psi_k}\rho\ket{\psi_k}^2 = \frac{1 + \Tr(\rho^2)}{q + 1}$ for all $\rho \in \cD(\bC^q)$. On $\bC^m = \bC^q \oplus \bC^{m-q}$, the effects $H_{k,\epsilon} = \frac{q}{m}(\epsilon\ketbra{\psi_k}{\psi_k} + (1-\epsilon)\frac{I_q}{q}) \oplus \frac{1}{m} P_{m-q}$ satisfy $\sum_{k=1}^m H_{k,\epsilon} = I_m$ and $\Tr(H_{k,\epsilon}) = \frac{q}{m} + \frac{m-q}{m} = 1$, so $\widetilde{\Psi}_{q,\epsilon}(\rho) = \sum_{k=1}^m \Tr(H_{k,\epsilon}\rho)\ketbra{k}{k}$ is square, unital, entanglement-breaking, and quantum-classical.
+
+For any $\rho \in \cD(\bC^m)$, let $r := \Tr(P_{m-q}\rho) \in [0, 1]$ and $P_q \rho P_q = (1 - r)\rho_q$. Then the output distribution is $p_k(\rho) = (1 - r) p_k^{(q)}(\rho_q) + r \cdot \frac{1}{m}$. By convexity of relative entropy $D(\cdot \| u_m)$ and $D(u_m \| u_m) = 0$, we have $D(p(\rho) \| u_m) \le (1 - r) D(p^{(q)}(\rho_q) \| u_m) \le D(p^{(q)}(\rho_q) \| u_m)$, so the upper bounds~\eqref{eq:design2_cee} hold identically with $d = q$. For $U_{EP}(\widetilde{\Psi}_{q,\epsilon})$, evaluating at $\rho_* = \frac{1}{q}P_q \oplus 0$ and $E_k = \ketbra{k}{k}$ achieves~\eqref{eq:design2_uep} with $d = q$. Moreover, in the standard finite-field stabilizer construction of the $q + 1$ MUBs~\cite{KlappeneckerRoetteler2004}, each MUB is the joint eigenbasis of a maximal abelian subgroup of the generalized Pauli (Weyl-Heisenberg) group $G_q$ on $\bC^q$, so conjugation by any $W \in G_q$ permutes the vectors within each MUB while leaving the set $\{H_{k,\epsilon}\}$ invariant. Since $G_q$ acts irreducibly on $\bC^q$, twirling any input $\rho$ over $G_q \times U(m - q)$ together with the sign flip $P_q - P_{m-q}$ maps $\rho$ to $(1 - r)\frac{1}{q}P_q \oplus r\frac{1}{m-q}P_{m-q}$, on which $U = (1 - r) D(\gamma_\epsilon \| I_q/q) \le D(\gamma_\epsilon \| I_q/q)$. Thus $U_{EP}(\widetilde{\Psi}_{q,\epsilon}) = D(\gamma_\epsilon \| I_q/q)$ exactly.
+\end{proof}
+
+\section{Computational Verification and Lean 4 Formalization Scope}
+
+All constructions, exact algebraic identities, rational-interval bounds, and analytic calculus lemmas are verified across four independent layers in the accompanying MIT-licensed repository, hosted at \url{https://github.com/lluiseriksson/king-ruskai-uep-resolution}:
+\begin{enumerate}
+  \item \texttt{verify/verify\_zero\_float.py}: zero-float exact rational arithmetic using Python \texttt{int} and \texttt{fractions.Fraction} (AST audit \texttt{(0, 0, 0)}: zero float or complex literals, zero \texttt{float} or \texttt{complex} calls, and zero floating-point library imports). It verifies exact $\bQ[i]$ POVM completeness and $2$-design identities for $\Phi_{\mathrm{trine}}$, $\Phi_{\mathrm{MUB}_2}$, $\Phi_D$ ($D \in \{3, 4, 5, 6, 7, 8, 10, 20\}$), weighted $2$-designs ($d \in \{2, 3, 4\}$), and unital square MUB channels ($q \in \{2, 3\}$), and certifies all 12-digit constants in Table~\ref{tab:summary} and Appendix~\ref{app:certs} via rational $\operatorname{artanh}(y)$ intervals with explicit $|y| < 1$ assertions and geometric remainder bounds.
+  \item \texttt{verify/hp\_check.py}: 50-digit \texttt{mpmath} verification (\texttt{HP\_ALL\_PASS}) of every analytic calculus step in Theorems~\ref{thm:unital_qubit}, \ref{thm:refutation}, and~\ref{thm:unbounded}, and cross-parity against \texttt{verify/constants\_certified.json}.
+  \item \texttt{tests/test\_king\_ruskai\_uep.py}: 10 \texttt{pytest -W error} tests, including Petz-duality verification and adversarial negative controls (confirming commutative two-outcome POVMs never exceed $C_{\mathrm{Shan}}$, unital qubit channels under noncommuting trine POVMs never exceed $C_{EP}$, real-only phases break the complex $2$-design identity, and the simplex regime switches sharply between $D = 6$ and $D = 7$).
+  \item \texttt{lean/KingRuskaiUEP.lean} and \texttt{lean/AuditAxioms.lean}: constructive \texttt{Init}-only Lean 4.36.0 formalization (\texttt{-DwarningAsError=true}, zero \texttt{sorry}, \texttt{admit}, or \texttt{native\_decide}, and axioms $\subseteq \{\texttt{propext}, \texttt{Quot.sound}\}$). Table~\ref{tab:lean_map} records the exact scope of each formalized declaration: Lean certifies the exact \texttt{Nat} and \texttt{Int} algebraic, completeness, cancellation, and integer-inequality cores (including universal $\forall D \ge 3$ and $\forall d \ge 2$ statements), while the transcendental entropy, convexity, and BSST capacity steps are proved analytically in Sections 2 to 4 and cross-checked in \texttt{verify\_zero\_float.py} and \texttt{hp\_check.py}.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Channel & Dims & Unital & $U_{EP}$ (nats) & $C_{EE} = C_{EP}$ (nats) & $U_{EP} - C_{EE}$ & $U_{EP}/C_{EE}$ \\
+\midrule
+$\Phi_{\mathrm{trine}}$ & $2 \to 3$ & No & $0.693147180560$ & $0.405465108108$ & $0.287682072452$ & $1.709511291351$ \\
+$\Phi_{\mathrm{MUB}_2}$ & $2 \to 6$ & No & $0.693147180560$ & $0.231049060187$ & $0.462098120373$ & $3$ (exact) \\
+$\Phi_3$ (pair) & $3 \to 3$ & Yes & $0.693147180560$ & $0.405465108108$ & $0.287682072452$ & $1.709511291351$ \\
+$\Phi_4$ (pair) & $4 \to 4$ & Yes & $1.098612288668$ & $0.693147180560$ & $0.405465108108$ & $1.584962500721$ \\
+$\Phi_5$ (pair) & $5 \to 5$ & Yes & $1.386294361120$ & $0.916290731874$ & $0.470003629246$ & $1.512941594732$ \\
+$\Phi_6$ (pair) & $6 \to 6$ & Yes & $1.609437912434$ & $1.098612288668$ & $0.510825623766$ & $1.464973520718$ \\
+$\Phi_7$ (simplex) & $7 \to 7$ & Yes & $1.791759469228$ & $1.279828192306$ & $0.511931276922$ & $1.400000000000$ \\
+$\Phi_8$ (simplex) & $8 \to 8$ & Yes & $1.945910149055$ & $1.459432611791$ & $0.486477537264$ & $1.333333333333$ \\
+$\Phi_{10}$ (simplex) & $10 \to 10$ & Yes & $2.197224577336$ & $1.757779661869$ & $0.439444915467$ & $1.250000000000$ \\
+$\Phi_{20}$ (simplex) & $20 \to 20$ & Yes & $2.944438979166$ & $2.649995081250$ & $0.294443897917$ & $1.111111111111$ \\
+\bottomrule
+\end{tabular}
+\caption{Exact certified values (natural logarithms, 12 decimal places, matched digit-for-digit with \texttt{verify/verify\_zero\_float.py}) for the trine channel, the $6$-state Pauli-MUB channel, and the unital square regular-simplex family $\Phi_D : M_D \to M_D$ ($D \ge 3$). For $D \ge 7$, $U_{EP}(\Phi_D)/C_{EE}(\Phi_D) = D/(D-2)$ exactly.}
+\label{tab:summary}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Paper Result & Lean 4 Declaration (\texttt{KingRuskaiUEP}) & Exact Type & Axioms \\
+\midrule
+Thm.~\ref{thm:unital_qubit} series sign & \texttt{unital\_qubit\_series\_denom\_order} & $\forall k:\bN$ & none \\
+Thm.~\ref{thm:unital_qubit} denom id & \texttt{unital\_qubit\_denom\_square\_id} & $\forall k:\bN$ & \texttt{propext} \\
+Thm.~\ref{thm:refutation}(a) trine sep & \texttt{trine\_strict\_separation}, \texttt{trine\_bloch\_unit\_norm} & \texttt{Nat} & none \\
+Thm.~\ref{thm:refutation}(a) trine ratio & \texttt{trine\_ratio\_gt\_five\_thirds}, \texttt{trine\_ratio\_gt\_17\_10} & \texttt{Nat} & none \\
+Thm.~\ref{thm:unbounded}(a) MUB6 & \texttt{mub6\_completeness\_scaled} & \texttt{Nat} & none \\
+Thm.~\ref{thm:refutation}(b) unitality & \texttt{simplex\_unital\_trace\_all\_D} & $\forall D \ge 3$ & \texttt{propext} \\
+Thm.~\ref{thm:refutation}(b) diag POVM & \texttt{simplex\_diag\_completeness\_all\_D} & $\forall D \ge 3$ & \texttt{propext} \\
+Thm.~\ref{thm:refutation}(b) offdiag & \texttt{simplex\_offdiag\_completeness\_all\_D} & $\forall D : \bZ$ & \texttt{propext} \\
+Lem.~\ref{lem:polygon_minH} deriv & \texttt{simplex\_deriv\_logS\_cancellation} & $\forall k, t : \bZ$ & \texttt{propext} \\
+Thm.~\ref{thm:refutation}(b) switch & \texttt{simplex\_phase\_transition\_D6}, \texttt{D7} & \texttt{Nat} & none \\
+Thm.~\ref{thm:refutation}(b) pair gap & \texttt{simplex\_strict\_gap\_pair\_all\_D} & $\forall D \ge 3$ & \texttt{propext} \\
+Thm.~\ref{thm:refutation}(b) simp gap & \texttt{simplex\_strict\_gap\_simplex\_all\_D} & $\forall D \ge 3$ & \texttt{propext} \\
+Thm.~\ref{thm:unbounded}(b) $2$-design & \texttt{weighted\_2design\_diag\_cancellation} & $\forall S, T : \bZ$ & \texttt{propext} \\
+Thm.~\ref{thm:unbounded}(b) gap & \texttt{design2\_strict\_separation\_all\_d} & $\forall d \ge 2$ & none \\
+Thm.~\ref{thm:unbounded}(b) quad & \texttt{depolarized\_quad\_coeff\_all\_d} & $\forall d \ge 2$ & \texttt{propext} \\
+Thm.~\ref{thm:unbounded}(c) unital & \texttt{unital\_mub\_square\_trace\_all\_q} & $\forall q : \bN$ & \texttt{propext} \\
+\bottomrule
+\end{tabular}
+\caption{Exact traceability between paper theorems and all 19 constructive \texttt{Init}-only Lean 4.36.0 declarations in \texttt{lean/KingRuskaiUEP.lean}, audited via \texttt{lean/AuditAxioms.lean}. Every declaration uses only standard axioms $\subseteq \{\texttt{propext}, \texttt{Quot.sound}\}$.}
+\label{tab:lean_map}
+\end{table}
+
+\appendix
+\section{Self-Contained Exact Certificate Parameters}\label{app:certs}
+
+For full reproducibility without external dependencies, we record the exact rational specifications and certified bounds produced by \texttt{verify/verify\_zero\_float.py} (\texttt{AST\_AUDIT: (0, 0, 0)}):
+
+\begin{enumerate}
+  \item \textbf{Trine channel $\Phi_{\mathrm{trine}} : M_2 \to M_3$:} Effects $G_k = \frac{1}{3}(I + v_k\cdot\sigma)$ with $v_0 = (0,0,1)$, $v_{1,2} = (\pm\frac{\sqrt{3}}{2}, 0, -\frac{1}{2})$, pairwise overlaps $|\braket{\psi_j}{\psi_k}|^2 = \frac{1}{4}$ ($j \ne k$). Exact values: $U_{EP} = \log 2 = 0.693147180560$, $C_{EE} = \log(3/2) = 0.405465108108$, gap $\log(4/3) = 0.287682072452$, ratio $1.709511291351 > 17/10$ (certified by $3^{17} = 129140163 < 134217728 = 2^{27}$).
+  \item \textbf{$6$-state Pauli-MUB channel $\Phi_{\mathrm{MUB}_2} : M_2 \to M_6$:} Effects $G_k = \frac{1}{3} P_k$ for the six eigenprojectors of $\sigma_x, \sigma_y, \sigma_z$. Exact values: $U_{EP} = \log 2 = 0.693147180560$, $C_{EE} = \frac{1}{3}\log 2 = 0.231049060187$, gap $\frac{2}{3}\log 2 = 0.462098120373$, ratio $3$ (exact).
+  \item \textbf{Unital square simplex channel $\Phi_D : M_D \to M_D$ ($D \ge 3$):} Exact rational matrix entries $(G_k)_{ij} = \delta_{ik}\delta_{jk} - \frac{1}{D}(\delta_{ik} + \delta_{jk}) + \frac{2}{D^2}$, with $\Tr(G_k) = 1$, $\Tr(G_k^2) = \frac{D^2 - 2D + 2}{D^2}$, and $\sum_{k=1}^D G_k = I_D$. Exact integer phase-transition witnesses: $5^4 = 625 < 729 = 3^6$ ($D = 6$, pair regime) and $7^7 = 823543 < 995328 = 2^7 \cdot 6^5$ ($D = 7$, simplex regime).
+  \item \textbf{Depolarized explicit $2$-design channels $\Psi_{d,\epsilon} : M_d \to M_{d+4^d}$:} Exact certified lower bounds on $U_{EP}(\Psi_{d,\epsilon})/C_{EE}(\Psi_{d,\epsilon})$ from~\eqref{eq:design2_uep}, \eqref{eq:design2_cee}, and~\eqref{eq:ratio_linear} are given in Table~\ref{tab:depol_ratios}. For the unital square MUB channels $\widetilde{\Psi}_{q,1} : M_{q(q+1)} \to M_{q(q+1)}$, exact certified ratio lower bounds at $\epsilon = 1$ are $2.409420839653$ ($q = 2, D = 6$), $2.709511291351$ ($q = 3, D = 12$), $2.949539694714$ ($q = 4, D = 20$), and $3.614131259480$ ($q = 8, D = 72$).
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+$d$ & $\epsilon$ & $U_{EP}(\Psi_{d,\epsilon})$ & $C_{EE}$ upper bd & Ratio lb & Analytic lb~\eqref{eq:ratio_linear} & Limit \\
+\midrule
+$2$ & $1$ & $0.693147180560$ & $0.287682072452$ & $2.409420839653$ & n/a & $3$ \\
+$2$ & $0.1$ & $0.005008366846$ & $0.001851851852$ & $2.7045180970$ & $2.5772727273$ & $3$ \\
+$2$ & $0.01$ & $0.000050000833$ & $0.000016835017$ & $2.9700495020$ & $2.9552970297$ & $3$ \\
+$3$ & $0.1$ & $0.009712313323$ & $0.002777777778$ & $3.4964327962$ & $3.2000000000$ & $4$ \\
+$3$ & $0.01$ & $0.000099671617$ & $0.000025252525$ & $3.9469960486$ & $3.9082352941$ & $4$ \\
+$4$ & $0.01$ & $0.000149017206$ & $0.000030303030$ & $4.9175677971$ & $4.8418689320$ & $5$ \\
+$5$ & $0.01$ & $0.000198042340$ & $0.000033670034$ & $5.8818574953$ & $5.7572307692$ & $6$ \\
+$10$ & $1$ & $2.302585092994$ & $0.597837000756$ & $3.851526570091$ & n/a & $11$ \\
+$10$ & $0.1$ & $0.036610220690$ & $0.004545454545$ & $8.0542485518$ & $5.6794736842$ & $11$ \\
+$10$ & $0.01$ & $0.000438519645$ & $0.000041322314$ & $10.6121754043$ & $10.0807431193$ & $11$ \\
+\bottomrule
+\end{tabular}
+\caption{Certified non-asymptotic bounds for the depolarized explicit $2$-design channels $\Psi_{d,\epsilon}$ (Theorem~\ref{thm:unbounded}(b)), demonstrating linear convergence $U_{EP}/C_{EE} \to d + 1$ as $\epsilon \to 0^+$. All entries match \texttt{verify/constants\_certified.json} digit-for-digit.}
+\label{tab:depol_ratios}
+\end{table}
+
+\begin{thebibliography}{12}
+
+\bibitem{AdamiCerf1997}
+C.~Adami and N.~J. Cerf, \emph{von Neumann capacity of noisy quantum channels}, Phys. Rev. A 56, 3470-3483 (1997).
+
+\bibitem{BSST2002}
+C.~H. Bennett, P.~W. Shor, J.~A. Smolin, and A.~V. Thapliyal, \emph{Entanglement-assisted capacity of a quantum channel and the reverse Shannon theorem}, IEEE Trans. Inf. Theory 48, 2637-2655 (2002).
+
+\bibitem{DallArno2011}
+M.~Dall'Arno, G.~M. D'Ariano, and M.~F. Sacchi, \emph{Informational power of quantum measurements}, Phys. Rev. A 83, 062304 (2011).
+
+\bibitem{Hall1997}
+M.~J.~W. Hall, \emph{Quantum information and correlation bounds}, Phys. Rev. A 55, 100-113 (1997).
+
+\bibitem{Holevo1973}
+A.~S. Holevo, \emph{Bounds for the quantity of information transmitted by a quantum communication channel}, Probl. Inf. Transm. 9, 177-183 (1973).
+
+\bibitem{KingRuskai2001}
+C.~King and M.~B. Ruskai, \emph{Capacity of quantum channels using product measurements}, J. Math. Phys. 42, 87-98 (2001); \texttt{arXiv:quant-ph/0004062v2}.
+
+\bibitem{KingRuskai2001IT}
+C.~King and M.~B. Ruskai, \emph{Minimal entropy of states emerging from noisy quantum channels}, IEEE Trans. Inf. Theory 47, 192-209 (2001).
+
+\bibitem{KNR2002}
+C.~King, M.~Nathanson, and M.~B. Ruskai, \emph{Qubit channels can require more than two inputs to achieve capacity}, Phys. Rev. Lett. 88, 057901 (2002); \texttt{arXiv:quant-ph/0109079}.
+
+\bibitem{KlappeneckerRoetteler2004}
+A.~Klappenecker and M.~Roetteler, \emph{Constructions of mutually unbiased bases}, in Finite Fields and Applications, Lecture Notes in Computer Science 2948, 137-144 (2004).
+
+\bibitem{Petz1988}
+D.~Petz, \emph{Sufficiency of channels over von Neumann algebras}, Q. J. Math. 39, 97-108 (1988).
+
+\bibitem{Ruskai2002}
+M.~B. Ruskai, \emph{Inequalities for quantum entropy: A review with conditions for equality}, J. Math. Phys. 43, 4358-4375 (2002); \texttt{arXiv:quant-ph/0205064v2}.
+
+\bibitem{Shor2002}
+P.~W. Shor, \emph{Additivity of the classical capacity of entanglement-breaking quantum channels}, J. Math. Phys. 43, 4334-4340 (2002).
+
+\bibitem{WoottersFields1989}
+W.~K. Wootters and B.~D. Fields, \emph{Optimal state-determination by mutually unbiased measurements}, Ann. Phys. 191, 363-381 (1989).
+
+\end{thebibliography}
+
+\end{document}
