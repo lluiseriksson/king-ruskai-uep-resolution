@@ -5,8 +5,8 @@
   (J. Math. Phys. 42, 87-98, 2001) U_EP = C_EP conjecture.
 
   Author: Lluis Eriksson
-  Scope: Exact Nat / Int theorems (no Mathlib, no floating point, no sorry,
-  no admit, no native_decide, axioms subset of {propext, Quot.sound}).
+  Scope: Exact Nat / Int theorems (Init-only, zero Mathlib, zero floating point,
+  complete constructive proofs, axioms subset of {propext, Quot.sound}).
 -/
 
 namespace KingRuskaiUEP
