@@ -16,10 +16,12 @@ jobs:
           python-version: "3.12"
       - name: Install Python dependencies
         run: python -m pip install --upgrade pip && pip install numpy mpmath pytest
-      - name: Exact zero-float verification and AST audit
+      - name: Exact zero-float verification, AST audit, and committed JSON parity
         run: python verify/verify_zero_float.py
       - name: 50-digit mpmath verification
         run: python verify/hp_check.py
+      - name: Paper constant and lint parity check
+        run: python verify/check_parity.py
       - name: Pytest suite with warnings as errors
         run: pytest -W error -v
 
@@ -47,3 +49,23 @@ jobs:
             echo "Unexpected axiom detected"
             exit 1
           fi
+
+  latex-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended
+      - name: Compile paper/main.tex and verify zero warnings or box overflows
+        run: |
+          cd paper
+          pdflatex -interaction=nonstopmode -halt-on-error main.tex > /dev/null
+          pdflatex -interaction=nonstopmode -halt-on-error main.tex > /dev/null
+          pdflatex -interaction=nonstopmode -halt-on-error main.tex > /dev/null
+          if grep -E 'Warning:|LaTeX Warning|Package .* Warning|Class .* Warning|Overfull|Underfull|Undefined' main.log; then
+            echo "LaTeX warnings or box overflows detected"
+            exit 1
+          fi
+          test -s main.pdf

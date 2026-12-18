@@ -4,11 +4,14 @@ King-Ruskai (J. Math. Phys. 42, 87-98, 2001) U_EP = C_EP conjecture.
 Uses only Python integers and fractions.Fraction (no float, math, numpy, scipy).
 All transcendental bounds use rigorously certified rational intervals via
 artanh series with explicit tail bounds and asserted |y| < 1.
+All one-sided numerical bounds use strict outward (directed) rounding:
+ceiling for upper bounds and floor for lower bounds.
 """
 
 import ast
 import json
 import os
+import sys
 from fractions import Fraction
 
 
@@ -16,17 +19,16 @@ from fractions import Fraction
 # 1. Exact rational interval arithmetic for ln(x) via artanh reduction
 # ---------------------------------------------------------------------------
 
-def _ln_from_y_interval(y: Fraction, terms: int = 32):
+def _ln_from_y_interval(y: Fraction, terms: int = 34):
     """Return certified rational interval (lo, hi) for ln((1+y)/(1-y)) = 2 * sum_{k>=0} y^{2k+1}/(2k+1).
 
-    Requires |y| < 1 (explicitly asserted). For |y| <= 1/3, 32 terms give > 30 digits.
+    Requires |y| < 1 (explicitly asserted).
     """
     assert isinstance(y, Fraction)
     ay = y if y >= 0 else -y
     assert ay < Fraction(1, 1), f"artanh domain violated: |y| = {ay} >= 1"
 
     y2 = y * y
-    # Partial sum S_N = 2 * sum_{k=0}^{terms-1} y^{2k+1} / (2k+1)
     term_pow = y
     s = Fraction(0, 1)
     for k in range(terms):
@@ -34,8 +36,6 @@ def _ln_from_y_interval(y: Fraction, terms: int = 32):
         term_pow *= y2
     s *= Fraction(2, 1)
 
-    # Tail R_N = 2 * sum_{k=terms}^{inf} y^{2k+1} / (2k+1)
-    # |R_N| <= 2 * |y|^{2*terms+1} / ((2*terms+1) * (1 - y^2))
     abs_tail = Fraction(2, 1) * (ay ** (2 * terms + 1)) / (
         Fraction(2 * terms + 1, 1) * (Fraction(1, 1) - y2)
     )
@@ -45,14 +45,9 @@ def _ln_from_y_interval(y: Fraction, terms: int = 32):
         return (s - abs_tail, s)
 
 
-def ln_interval(x: Fraction, terms: int = 32):
-    """Return certified rational interval (lo, hi) for ln(x) with exact x > 0.
-
-    Reduces x = 2^m * r with r in [3/4, 3/2], so |y| = |(r-1)/(r+1)| <= 1/5 < 1.
-    Also uses ln(2) = 2*artanh(1/3) (y = 1/3 < 1).
-    """
+def ln_interval(x: Fraction, terms: int = 34):
+    """Return certified rational interval (lo, hi) for ln(x) with exact x > 0."""
     assert isinstance(x, Fraction) and x > 0
-    # Compute ln(2) = ln((1 + 1/3)/(1 - 1/3))
     ln2_lo, ln2_hi = _ln_from_y_interval(Fraction(1, 3), terms=terms)
 
     m = 0
@@ -96,21 +91,51 @@ def iv_div_pos(a, b):
     return (a[0] / b[1], a[1] / b[0])
 
 
-def iv_decimal_str(iv, digits: int = 10):
-    """Format interval midpoint only if lo and hi agree to `digits` decimal places."""
+def _fmt_scaled(n: int, digits: int) -> str:
+    assert n >= 0
     scale = 10 ** digits
-    lo_n = (iv[0].numerator * scale) // iv[0].denominator
-    hi_n = (iv[1].numerator * scale) // iv[1].denominator
-    # Also check rounded values match
-    lo_r = (iv[0].numerator * scale * 2 + iv[0].denominator) // (2 * iv[0].denominator)
-    hi_r = (iv[1].numerator * scale * 2 + iv[1].denominator) // (2 * iv[1].denominator)
-    assert lo_r == hi_r, f"Interval too wide for {digits} digits: {lo_r} vs {hi_r}"
-    q, rem = divmod(lo_r, scale)
+    q, rem = divmod(n, scale)
     return f"{q}.{rem:0{digits}d}"
 
 
+def iv_nearest_str(iv, digits: int = 12) -> str:
+    """Format nearest-rounded decimal for an exact value enclosed in [lo, hi],
+    requiring lo and hi to round to the identical `digits`-place decimal.
+    """
+    assert iv[0] >= 0 and iv[0] <= iv[1]
+    scale = 10 ** digits
+    lo_r = (iv[0].numerator * scale * 2 + iv[0].denominator) // (2 * iv[0].denominator)
+    hi_r = (iv[1].numerator * scale * 2 + iv[1].denominator) // (2 * iv[1].denominator)
+    assert lo_r == hi_r, f"Interval too wide for nearest {digits} digits: {lo_r} vs {hi_r}"
+    s = _fmt_scaled(lo_r, digits)
+    val = Fraction(lo_r, scale)
+    half_ulp = Fraction(1, 2 * scale)
+    assert val - half_ulp <= iv[0] and iv[1] <= val + half_ulp
+    return s
+
+
+def iv_floor_str(iv, digits: int = 12) -> str:
+    """Directed downward rounding for certified lower bounds: returns s <= iv[0]."""
+    assert iv[0] >= 0 and iv[0] <= iv[1]
+    scale = 10 ** digits
+    n = (iv[0].numerator * scale) // iv[0].denominator
+    s = _fmt_scaled(n, digits)
+    assert Fraction(n, scale) <= iv[0]
+    return s
+
+
+def iv_ceil_str(iv, digits: int = 12) -> str:
+    """Directed upward rounding for certified upper bounds: returns s >= iv[1]."""
+    assert iv[0] >= 0 and iv[0] <= iv[1]
+    scale = 10 ** digits
+    n = (iv[1].numerator * scale + iv[1].denominator - 1) // iv[1].denominator
+    s = _fmt_scaled(n, digits)
+    assert Fraction(n, scale) >= iv[1]
+    return s
+
+
 # ---------------------------------------------------------------------------
-# 2. Exact algebraic verification of POVMs and 2-design identities over Q[i]
+# 2. Exact algebraic fields: Q[i], Q(sqrt(3)), and Q(omega_3)
 # ---------------------------------------------------------------------------
 
 class QComplex:
@@ -133,11 +158,59 @@ class QComplex:
     def conj(self):
         return QComplex(self.re, -self.im)
 
-    def norm2(self):
-        return self.re * self.re + self.im * self.im
-
     def __eq__(self, o):
         return self.re == o.re and self.im == o.im
+
+
+class QSqrt3:
+    """Exact quadratic field element a + b*sqrt(3) over fractions.Fraction."""
+    __slots__ = ("a", "b")
+
+    def __init__(self, a, b=Fraction(0, 1)):
+        self.a = Fraction(a)
+        self.b = Fraction(b)
+
+    def __add__(self, o):
+        return QSqrt3(self.a + o.a, self.b + o.b)
+
+    def __sub__(self, o):
+        return QSqrt3(self.a - o.a, self.b - o.b)
+
+    def __mul__(self, o):
+        return QSqrt3(self.a * o.a + Fraction(3, 1) * self.b * o.b, self.a * o.b + self.b * o.a)
+
+    def conj(self):
+        # Real field element
+        return self
+
+    def __eq__(self, o):
+        return self.a == o.a and self.b == o.b
+
+
+class QOmega3:
+    """Exact Eisenstein cyclotomic field element a + b*w where w^2 + w + 1 = 0, conj(w) = -1 - w."""
+    __slots__ = ("a", "b")
+
+    def __init__(self, a, b=Fraction(0, 1)):
+        self.a = Fraction(a)
+        self.b = Fraction(b)
+
+    def __add__(self, o):
+        return QOmega3(self.a + o.a, self.b + o.b)
+
+    def __sub__(self, o):
+        return QOmega3(self.a - o.a, self.b - o.b)
+
+    def __mul__(self, o):
+        # (a + b w)(c + d w) = ac + (ad+bc)w + bd(-1-w) = (ac - bd) + (ad + bc - bd)w
+        return QOmega3(self.a * o.a - self.b * o.b, self.a * o.b + self.b * o.a - self.b * o.b)
+
+    def conj(self):
+        # conj(a + b w) = a + b(-1 - w) = (a - b) - b w
+        return QOmega3(self.a - self.b, -self.b)
+
+    def __eq__(self, o):
+        return self.a == o.a and self.b == o.b
 
 
 def mat_add(A, B):
@@ -145,148 +218,181 @@ def mat_add(A, B):
     return [[A[i][j] + B[i][j] for j in range(n)] for i in range(n)]
 
 
-def mat_scale(c: Fraction, A):
-    qc = QComplex(c, 0)
+def mat_scale(c, A):
     n = len(A)
-    return [[qc * A[i][j] for j in range(n)] for i in range(n)]
+    return [[c * A[i][j] for j in range(n)] for i in range(n)]
 
 
-def mat_mul(A, B):
+def mat_mul(A, B, zero):
     n = len(A)
-    out = [[QComplex(0, 0) for _ in range(n)] for _ in range(n)]
+    out = [[zero for _ in range(n)] for _ in range(n)]
     for i in range(n):
         for j in range(n):
-            s = QComplex(0, 0)
+            s = zero
             for k in range(n):
                 s = s + A[i][k] * B[k][j]
             out[i][j] = s
     return out
 
 
-def mat_trace(A):
-    s = QComplex(0, 0)
+def mat_trace(A, zero):
+    s = zero
     for i in range(len(A)):
         s = s + A[i][i]
     return s
 
 
-def mat_eye(n):
-    return [[QComplex(1 if i == j else 0, 0) for j in range(n)] for i in range(n)]
+def mat_eye(n, zero, one):
+    return [[one if i == j else zero for j in range(n)] for i in range(n)]
 
 
-def outer_proj(v):
-    """Exact |v><v| for QComplex vector v."""
+def outer_proj(v, scale):
+    """Exact scale * |v><v| for field vector v."""
     n = len(v)
-    return [[v[i] * v[j].conj() for j in range(n)] for i in range(n)]
+    return [[scale * (v[i] * v[j].conj()) for j in range(n)] for i in range(n)]
 
+
+def hermitian_basis_QComplex(d: int):
+    """Return a spanning basis of d^2 Hermitian matrices in M_d(C) with entries in Q[i]."""
+    basis = []
+    # d diagonal units E_{ii}
+    for i in range(d):
+        M = [[QComplex(0) for _ in range(d)] for _ in range(d)]
+        M[i][i] = QComplex(1, 0)
+        basis.append(M)
+    # d(d-1)/2 real symmetric off-diagonal E_{ij} + E_{ji}
+    for i in range(d):
+        for j in range(i + 1, d):
+            M = [[QComplex(0) for _ in range(d)] for _ in range(d)]
+            M[i][j] = QComplex(1, 0)
+            M[j][i] = QComplex(1, 0)
+            basis.append(M)
+    # d(d-1)/2 imaginary Hermitian off-diagonal i E_{ij} - i E_{ji}
+    for i in range(d):
+        for j in range(i + 1, d):
+            M = [[QComplex(0) for _ in range(d)] for _ in range(d)]
+            M[i][j] = QComplex(0, 1)
+            M[j][i] = QComplex(0, -1)
+            basis.append(M)
+    assert len(basis) == d * d
+    return basis
+
+
+# ---------------------------------------------------------------------------
+# 3. Exact Matrix Verifications for Theorems 3 and 4
+# ---------------------------------------------------------------------------
 
 def verify_trine_exact():
-    """Verify trine POVM completeness and exact separation U_EP = ln(2) > ln(3/2) = C_EE."""
-    # Exact trine in Bloch representation: G_k = (1/3)(I + v_k . sigma)
-    # Using exact quadratic field Q(sqrt(3)) represented as pairs (a, b) = a + b*sqrt(3)
-    # v_0 = (0, 0, 1), v_1 = (sqrt(3)/2, 0, -1/2), v_2 = (-sqrt(3)/2, 0, -1/2)
-    # Sum of v_k: x = 0 + (1/2 - 1/2) sqrt(3) = 0; z = 1 - 1/2 - 1/2 = 0.
-    # ||v_k||^2 = 1 for all k: 1^2 = 1, 3*(1/4) + 1/4 = 1.
-    assert Fraction(3, 4) + Fraction(1, 4) == Fraction(1, 1)
-    assert Fraction(1, 1) - Fraction(1, 2) - Fraction(1, 2) == Fraction(0, 1)
+    """Verify exact 2x2 trine matrices over Q(sqrt(3)) and certified intervals."""
+    z0 = QSqrt3(0, 0)
+    z1 = QSqrt3(1, 0)
+    # Exact pure-state vectors in Q(sqrt(3))^2:
+    # |psi_0> = (1, 0), |psi_1> = (1/2, sqrt(3)/2), |psi_2> = (-1/2, sqrt(3)/2)
+    vecs = [
+        [QSqrt3(1, 0), QSqrt3(0, 0)],
+        [QSqrt3(Fraction(1, 2), 0), QSqrt3(0, Fraction(1, 2))],
+        [QSqrt3(Fraction(-1, 2), 0), QSqrt3(0, Fraction(1, 2))],
+    ]
+    projs = [outer_proj(v, z1) for v in vecs]
+    # Check each P_k is an exact rank-1 projector: P_k^2 = P_k, Tr(P_k) = 1
+    for P in projs:
+        assert mat_mul(P, P, z0) == P
+        assert mat_trace(P, z0) == z1
+    # Check exact pairwise overlaps Tr(P_j P_k) = 1/4 for j != k
+    for j in range(3):
+        for k in range(3):
+            ov = mat_trace(mat_mul(projs[j], projs[k], z0), z0)
+            expected = z1 if j == k else QSqrt3(Fraction(1, 4), 0)
+            assert ov == expected
+    # Check exact 2x2 POVM completeness: sum (2/3) P_k = I_2
+    Gs = [mat_scale(QSqrt3(Fraction(2, 3), 0), P) for P in projs]
+    S = [[z0, z0], [z0, z0]]
+    for G in Gs:
+        S = mat_add(S, G)
+    assert S == mat_eye(2, z0, z1)
 
-    # Pairwise overlap |<psi_j|psi_k>|^2 = (1 + v_j . v_k)/2 = (1 - 1/2)/2 = 1/4 for j != k
-    assert (Fraction(1, 1) + Fraction(-1, 2)) / Fraction(2, 1) == Fraction(1, 4)
-
-    # Certified intervals:
     ln2 = ln_interval(Fraction(2, 1))
     ln32 = ln_interval(Fraction(3, 2))
-    gap = iv_sub(ln2, ln32)
     ln43 = ln_interval(Fraction(4, 3))
+    gap = iv_sub(ln2, ln32)
     ratio = iv_div_pos(ln2, ln32)
-
     assert gap[0] > 0
     assert gap[0] <= ln43[1] and ln43[0] <= gap[1]
-    assert ratio[0] > Fraction(170951, 100000)
-    assert ratio[1] < Fraction(170952, 100000)
+    assert ratio[0] > Fraction(17, 10)
 
     return {
-        "U_EP": iv_decimal_str(ln2, 12),
-        "C_EE": iv_decimal_str(ln32, 12),
-        "gap": iv_decimal_str(ln43, 12),
-        "ratio": iv_decimal_str(ratio, 12),
+        "U_EP": iv_nearest_str(ln2, 12),
+        "C_EE": iv_nearest_str(ln32, 12),
+        "gap": iv_nearest_str(ln43, 12),
+        "ratio": iv_nearest_str(ratio, 12),
+        "ratio_lb": iv_floor_str(ratio, 12),
     }
 
 
 def verify_mub6_exact():
-    """Verify 6-state Pauli-MUB POVM over Q[i] and exact ratio U_EP / C_EE = 3."""
-    # Unnormalized eigenvectors of Z, X, Y (each squared norm is 1 or 2):
-    # Normalize G_k = (1/3) |psi_k><psi_k| directly with exact rational denominators!
-    P_z0 = [[QComplex(1), QComplex(0)], [QComplex(0), QComplex(0)]]
-    P_z1 = [[QComplex(0), QComplex(0)], [QComplex(0), QComplex(1)]]
-    P_xp = [[QComplex(Fraction(1, 2)), QComplex(Fraction(1, 2))],
-            [QComplex(Fraction(1, 2)), QComplex(Fraction(1, 2))]]
-    P_xm = [[QComplex(Fraction(1, 2)), QComplex(Fraction(-1, 2))],
-            [QComplex(Fraction(-1, 2)), QComplex(Fraction(1, 2))]]
-    P_yp = [[QComplex(Fraction(1, 2)), QComplex(0, Fraction(-1, 2))],
-            [QComplex(0, Fraction(1, 2)), QComplex(Fraction(1, 2))]]
-    P_ym = [[QComplex(Fraction(1, 2)), QComplex(0, Fraction(1, 2))],
-            [QComplex(0, Fraction(-1, 2)), QComplex(Fraction(1, 2))]]
-
-    projs = [P_z0, P_z1, P_xp, P_xm, P_yp, P_ym]
-    # Check each is rank-1 projector: P^2 = P and Tr(P) = 1
-    for P in projs:
-        assert mat_mul(P, P) == P
-        assert mat_trace(P) == QComplex(1, 0)
-
-    # Check POVM completeness: sum (1/3) P_k = I_2
-    S = [[QComplex(0), QComplex(0)], [QComplex(0), QComplex(0)]]
-    for P in projs:
-        S = mat_add(S, mat_scale(Fraction(1, 3), P))
-    assert S == mat_eye(2)
-
-    # Check exact 2-design identity on 4 Hermitian basis elements (I, X, Y, Z) -> test 4 density matrices
-    test_rhos = [
-        P_z0,
-        P_xp,
-        P_yp,
-        [[QComplex(Fraction(3, 5)), QComplex(Fraction(1, 5), Fraction(-1, 5))],
-         [QComplex(Fraction(1, 5), Fraction(1, 5)), QComplex(Fraction(2, 5))]],
+    """Verify exact 2x2 6-state Pauli-MUB POVM over Q[i] on a full spanning basis of M_2."""
+    z0 = QComplex(0, 0)
+    z1 = QComplex(1, 0)
+    projs = [
+        [[QComplex(1), QComplex(0)], [QComplex(0), QComplex(0)]],
+        [[QComplex(0), QComplex(0)], [QComplex(0), QComplex(1)]],
+        [[QComplex(Fraction(1, 2)), QComplex(Fraction(1, 2))],
+         [QComplex(Fraction(1, 2)), QComplex(Fraction(1, 2))]],
+        [[QComplex(Fraction(1, 2)), QComplex(Fraction(-1, 2))],
+         [QComplex(Fraction(-1, 2)), QComplex(Fraction(1, 2))]],
+        [[QComplex(Fraction(1, 2)), QComplex(0, Fraction(-1, 2))],
+         [QComplex(0, Fraction(1, 2)), QComplex(Fraction(1, 2))]],
+        [[QComplex(Fraction(1, 2)), QComplex(0, Fraction(1, 2))],
+         [QComplex(0, Fraction(-1, 2)), QComplex(Fraction(1, 2))]],
     ]
-    for rho in test_rhos:
-        tr2 = mat_trace(mat_mul(rho, rho))
-        assert tr2.im == 0
-        lhs = Fraction(0, 1)
-        for P in projs:
-            val = mat_trace(mat_mul(P, rho))
-            assert val.im == 0
-            lhs += Fraction(1, 3) * val.re * val.re
-        rhs = (Fraction(1, 1) + tr2.re) / Fraction(3, 1)  # (1 + Tr(rho^2)) / (d + 1), d=2
-        assert lhs == rhs
+    for P in projs:
+        assert mat_mul(P, P, z0) == P
+        assert mat_trace(P, z0) == z1
 
-    # Certified intervals for U_EP = ln(2), C_EE = (1/3) ln(2), ratio = 3 exact
+    S = [[z0, z0], [z0, z0]]
+    for P in projs:
+        S = mat_add(S, mat_scale(QComplex(Fraction(1, 3)), P))
+    assert S == mat_eye(2, z0, z1)
+
+    # Verify polarized 2-design bilinear identity on ALL pairs (A, B) from the 4-element Hermitian basis of M_2:
+    # sum_k (1/3) Tr(P_k A) Tr(P_k B) == (Tr(A) Tr(B) + Tr(A B)) / (d + 1)
+    # By bilinearity, this proves the 2-design identity for ALL operators in M_2(C)!
+    basis = hermitian_basis_QComplex(2)
+    for A in basis:
+        trA = mat_trace(A, z0).re
+        for B in basis:
+            trB = mat_trace(B, z0).re
+            trAB = mat_trace(mat_mul(A, B, z0), z0)
+            assert trAB.im == 0
+            lhs = Fraction(0, 1)
+            for P in projs:
+                a_k = mat_trace(mat_mul(P, A, z0), z0)
+                b_k = mat_trace(mat_mul(P, B, z0), z0)
+                assert a_k.im == 0 and b_k.im == 0
+                lhs += Fraction(1, 3) * a_k.re * b_k.re
+            rhs = (trA * trB + trAB.re) / Fraction(3, 1)
+            assert lhs == rhs
+
     ln2 = ln_interval(Fraction(2, 1))
     c_ee = iv_mul_pos(Fraction(1, 3), ln2)
     gap = iv_mul_pos(Fraction(2, 3), ln2)
     return {
-        "U_EP": iv_decimal_str(ln2, 12),
-        "C_EE": iv_decimal_str(c_ee, 12),
-        "gap": iv_decimal_str(gap, 12),
+        "U_EP": iv_nearest_str(ln2, 12),
+        "C_EE": iv_nearest_str(c_ee, 12),
+        "gap": iv_nearest_str(gap, 12),
         "ratio_exact": "3",
     }
 
 
 def verify_simplex_square_family():
     """Verify exact unital square regular-simplex channel Phi_D : M_D -> M_D for D in {3..20}."""
+    z0 = QComplex(0, 0)
+    z1 = QComplex(1, 0)
     results = {}
     for D in [3, 4, 5, 6, 7, 8, 10, 20]:
-        # Exact matrix entries of G_k = ((D-1)/D)|psi_k><psi_k| + (1/D)|u><u|
-        # Note: |psi_k> = sqrt(D/(D-1)) (|k> - (1/sqrt(D))|u>), so
-        # ((D-1)/D) |psi_k><psi_k| = (|k> - (1/sqrt(D))|u>)(<k| - (1/sqrt(D))<u|)
-        #   = |k><k| - (1/sqrt(D))(|k><u| + |u><k|) + (1/D)|u><u|.
-        # Adding (1/D)|u><u| gives G_k = |k><k| - (1/D) sum_j (|k><j| + |j><k|) + (2/D^2) J_D!
-        # Wait: CHECK THAT ALGEBRA!
-        # (|k> - (1/D) 1)(<k| - (1/D) 1^T) + (1/D^2) J_D
-        #   = |k><k| - (1/D)(|k>1^T + 1<k|) + (2/D^2) J_D !!
-        # Let's verify ALL entries of G_k are EXACT RATIONALS in Q!
         Gs = []
         for k in range(D):
-            G = [[QComplex(0) for _ in range(D)] for _ in range(D)]
+            G = [[z0 for _ in range(D)] for _ in range(D)]
             for i in range(D):
                 for j in range(D):
                     val = Fraction(2, D * D)
@@ -297,25 +403,19 @@ def verify_simplex_square_family():
                     if i == k and j == k:
                         val += Fraction(1, 1)
                     G[i][j] = QComplex(val, 0)
-            # Check Tr(G_k) = 1 (unitality!)
-            assert mat_trace(G) == QComplex(1, 0)
-            # Check G_k |u> = (1/D) |u>, i.e. row sum = 1/D
+            assert mat_trace(G, z0) == z1
             for i in range(D):
                 rs = sum((G[i][j].re for j in range(D)), Fraction(0, 1))
                 assert rs == Fraction(1, D)
-            # Check eigenvalues via Tr(G_k^2) = ((D-1)/D)^2 + (1/D)^2 = (D^2 - 2D + 2)/D^2
-            tr_g2 = mat_trace(mat_mul(G, G))
+            tr_g2 = mat_trace(mat_mul(G, G, z0), z0)
             assert tr_g2 == QComplex(Fraction(D * D - 2 * D + 2, D * D), 0)
             Gs.append(G)
 
-        # Check POVM completeness: sum_k G_k = I_D
-        S = [[QComplex(0) for _ in range(D)] for _ in range(D)]
+        S = [[z0 for _ in range(D)] for _ in range(D)]
         for G in Gs:
             S = mat_add(S, G)
-        assert S == mat_eye(D)
+        assert S == mat_eye(D, z0, z1)
 
-        # Exact integer phase-transition certificates:
-        # Compare log(D/2) vs ((D-2)/D) log(D-1) <=> (D/2)^D vs (D-1)^(D-2) <=> D^D vs 2^D * (D-1)^(D-2)
         lhs_int = D ** D
         rhs_int = (2 ** D) * ((D - 1) ** (D - 2))
         if D <= 6:
@@ -323,7 +423,6 @@ def verify_simplex_square_family():
         else:
             assert lhs_int < rhs_int
 
-        # Certified intervals for U_EP = ln(D-1) and C_EE = max(ln(D/2), ((D-2)/D) ln(D-1))
         uep_iv = ln_interval(Fraction(D - 1, 1))
         c1_iv = ln_interval(Fraction(D, 2))
         c2_iv = iv_mul_pos(Fraction(D - 2, D), uep_iv)
@@ -335,111 +434,114 @@ def verify_simplex_square_family():
             assert c2_iv[0] > c1_iv[1]
             cee_iv = c2_iv
             gap_iv = iv_mul_pos(Fraction(2, D), uep_iv)
-        assert gap_iv[0] > 0
         diff_iv = iv_sub(uep_iv, cee_iv)
-        assert diff_iv[0] > 0
+        assert gap_iv[0] > 0 and diff_iv[0] > 0
         assert diff_iv[0] <= gap_iv[1] and gap_iv[0] <= diff_iv[1]
         ratio_iv = iv_div_pos(uep_iv, cee_iv)
 
         results[str(D)] = {
-            "U_EP": iv_decimal_str(uep_iv, 12),
-            "C_EE": iv_decimal_str(cee_iv, 12),
-            "gap": iv_decimal_str(gap_iv, 12),
-            "ratio": iv_decimal_str(ratio_iv, 12),
+            "U_EP": iv_nearest_str(uep_iv, 12),
+            "C_EE": iv_nearest_str(cee_iv, 12),
+            "gap": iv_nearest_str(gap_iv, 12),
+            "ratio": iv_nearest_str(ratio_iv, 12),
             "regime": "pair" if D <= 6 else "simplex",
         }
     return results
 
 
 def verify_weighted_2design_exact():
-    """Verify exact weighted 2-design POVM over Q[i] for d = 2, 3, 4 and depolarized ratio bounds."""
-    # Exact Z_4 phases: 1, i, -1, -i
+    """Verify exact weighted 2-design over Q[i] on a full spanning basis of M_d (d=2,3,4)
+    and compute strictly outward-rounded bounds for Psi_{d, eps}.
+    """
+    z0 = QComplex(0, 0)
+    z1 = QComplex(1, 0)
     z4 = [QComplex(1, 0), QComplex(0, 1), QComplex(-1, 0), QComplex(0, -1)]
     design_checks = {}
 
     for d in [2, 3, 4]:
-        # Build all 4^d phase vectors omega in Z_4^d
         vecs = [[]]
         for _ in range(d):
             vecs = [v + [ph] for v in vecs for ph in z4]
         assert len(vecs) == 4 ** d
 
-        # Check completeness: (1/(d+1)) I_d + (d^2 / ((d+1) 4^d)) * (1/d) sum_omega |omega><omega| = I_d
-        S = mat_scale(Fraction(1, d + 1), mat_eye(d))
-        w_phase_mat = Fraction(d, (d + 1) * (4 ** d))  # w_omega / d since |phi_omega> = (1/sqrt(d)) omega
-        sum_outer = [[QComplex(0) for _ in range(d)] for _ in range(d)]
+        # Completeness: (1/(d+1)) I_d + (d/((d+1) 4^d)) sum_omega |omega><omega| = I_d
+        S = mat_scale(QComplex(Fraction(1, d + 1)), mat_eye(d, z0, z1))
+        w_phase_mat = QComplex(Fraction(d, (d + 1) * (4 ** d)))
+        sum_outer = [[z0 for _ in range(d)] for _ in range(d)]
         for v in vecs:
             for i in range(d):
                 for j in range(d):
                     sum_outer[i][j] = sum_outer[i][j] + v[i] * v[j].conj()
         S = mat_add(S, mat_scale(w_phase_mat, sum_outer))
-        assert S == mat_eye(d)
+        assert S == mat_eye(d, z0, z1)
 
-        # Check exact 2-design second-moment identity on nontrivial complex Hermitian density matrix rho
-        # Build a rank-full non-diagonal Hermitian rho over Q[i] with Tr(rho) = 1
-        # rho_ii = (i+1) / (d(d+1)/2), rho_{i, i+1} = (1 + i) / (10 d)
-        denom_diag = d * (d + 1) // 2
-        rho = [[QComplex(0) for _ in range(d)] for _ in range(d)]
-        for i in range(d):
-            rho[i][i] = QComplex(Fraction(i + 1, denom_diag), 0)
-        for i in range(d - 1):
-            rho[i][i + 1] = QComplex(Fraction(1, 10 * d), Fraction(1, 10 * d))
-            rho[i + 1][i] = QComplex(Fraction(1, 10 * d), Fraction(-1, 10 * d))
-        assert mat_trace(rho) == QComplex(1, 0)
-        tr_rho2 = mat_trace(mat_mul(rho, rho))
-        assert tr_rho2.im == 0
+        # Verify polarized bilinear 2-design identity on ALL d^2 x d^2 pairs of Hermitian basis elements!
+        # By bilinearity, this proves sum_k w_k <psi_k|rho|psi_k>^2 = ((Tr rho)^2 + Tr(rho^2))/(d+1)
+        # for EVERY Hermitian operator rho in M_d(C)!
+        basis = hermitian_basis_QComplex(d)
+        # Precompute v^* A v for each basis element A and each phase vector v
+        v_dots = []
+        for A in basis:
+            vals = []
+            for v in vecs:
+                s = z0
+                for i in range(d):
+                    rd = z0
+                    for j in range(d):
+                        rd = rd + A[i][j] * v[j]
+                    s = s + v[i].conj() * rd
+                assert s.im == 0
+                vals.append(s.re)
+            v_dots.append(vals)
 
-        # Compute sum_k w_k <psi_k|rho|psi_k>^2
-        # Basis part: (1/(d+1)) sum_j rho_{jj}^2
-        lhs = Fraction(0, 1)
-        for j in range(d):
-            lhs += Fraction(1, d + 1) * (rho[j][j].re ** 2)
-        # Phase part: sum_omega (d^2/((d+1) 4^d)) * (omega^* rho omega / d)^2
-        #           = (1/((d+1) 4^d)) * sum_omega (omega^* rho omega)^2
-        phase_sum = Fraction(0, 1)
-        for v in vecs:
-            # Compute v^* rho v
-            val = QComplex(0, 0)
-            for i in range(d):
-                row_dot = QComplex(0, 0)
-                for j in range(d):
-                    row_dot = row_dot + rho[i][j] * v[j]
-                val = val + v[i].conj() * row_dot
-            assert val.im == 0
-            phase_sum += val.re * val.re
-        lhs += phase_sum / Fraction((d + 1) * (4 ** d), 1)
-        rhs = (Fraction(1, 1) + tr_rho2.re) / Fraction(d + 1, 1)
-        assert lhs == rhs
-        design_checks[str(d)] = {"m_d": d + 4 ** d, "tr_rho2": str(tr_rho2.re), "second_moment": str(lhs)}
+        scale_phase = Fraction(1, (d + 1) * (4 ** d))
+        scale_basis = Fraction(1, d + 1)
+        for ia, A in enumerate(basis):
+            trA = mat_trace(A, z0).re
+            for ib in range(ia, len(basis)):
+                B = basis[ib]
+                trB = mat_trace(B, z0).re
+                trAB = mat_trace(mat_mul(A, B, z0), z0)
+                assert trAB.im == 0
+                basis_part = sum(
+                    (A[j][j].re * B[j][j].re for j in range(d)), Fraction(0, 1)
+                ) * scale_basis
+                phase_part = sum(
+                    (v_dots[ia][idx] * v_dots[ib][idx] for idx in range(len(vecs))),
+                    Fraction(0, 1),
+                ) * scale_phase
+                lhs = basis_part + phase_part
+                rhs = (trA * trB + trAB.re) / Fraction(d + 1, 1)
+                assert lhs == rhs
 
-    # Certified ratio bounds for Psi_{d, eps} at eps = 1, 1/10, 1/100 across d in {2, 3, 4, 5, 10}
+        design_checks[str(d)] = {
+            "m_d": d + 4 ** d,
+            "basis_pairs_verified": d * d * (d * d + 1) // 2,
+        }
+
+    # Certified strictly outward-rounded bounds for Psi_{d, eps}
     ratio_table = {}
     for d in [2, 3, 4, 5, 10]:
         entry = {}
-        # eps = 1: U_EP = ln(d), C_EE <= ln(2d/(d+1))
         ln_d = ln_interval(Fraction(d, 1))
         ub_1 = ln_interval(Fraction(2 * d, d + 1))
         rat_1 = iv_div_pos(ln_d, ub_1)
         assert rat_1[0] > Fraction(1, 1)
         entry["eps_1"] = {
-            "U_EP": iv_decimal_str(ln_d, 12),
-            "C_EE_ub": iv_decimal_str(ub_1, 12),
-            "ratio_lb": iv_decimal_str(rat_1, 12),
+            "U_EP": iv_nearest_str(ln_d, 12),
+            "C_EE_ub": iv_ceil_str(ub_1, 12),
+            "ratio_lb": iv_floor_str(rat_1, 12),
         }
-        # eps = 1/10 and 1/100: exact U_EP = D(gamma_eps || I/d) and non-asymptotic C_EE <= (d-1)/(2(d+1)) * eps^2 / (1-eps)
         for eps_num, eps_den, key in [(1, 10, "eps_0.1"), (1, 100, "eps_0.01")]:
             eps = Fraction(eps_num, eps_den)
             a1 = Fraction(1, 1) + Fraction(d - 1, 1) * eps
             a2 = Fraction(1, 1) - eps
             term1 = iv_mul_pos(a1 / Fraction(d, 1), ln_interval(a1))
-            # a2 < 1 so ln(a2) < 0; handle carefully
             ln_a2 = ln_interval(a2)
             c2 = Fraction(d - 1, d) * a2
             term2 = (c2 * ln_a2[0], c2 * ln_a2[1])
             uep_iv = iv_add(term1, term2)
             assert uep_iv[0] > 0
-            # Analytic lower bound on U_EP from Theorem 4:
-            # ((d-1)/2) * eps^2 * (1 - (d-1)^2 * eps / (d * (1 + (d-1)*eps)))
             uep_analytic_lb = (
                 Fraction(d - 1, 2) * eps * eps
                 * (Fraction(1, 1) - Fraction((d - 1) ** 2, d) * eps / a1)
@@ -450,25 +552,108 @@ def verify_weighted_2design_exact():
             rat_analytic_lb = uep_analytic_lb / cep_ub
             assert rat_iv[0] >= rat_analytic_lb
             entry[key] = {
-                "U_EP": iv_decimal_str(uep_iv, 12),
-                "C_EE_ub": iv_decimal_str((cep_ub, cep_ub), 12),
-                "ratio_lb": iv_decimal_str(rat_iv, 10),
-                "analytic_ratio_lb": iv_decimal_str((rat_analytic_lb, rat_analytic_lb), 10),
+                "U_EP": iv_nearest_str(uep_iv, 12),
+                "C_EE_ub": iv_ceil_str((cep_ub, cep_ub), 12),
+                "ratio_lb": iv_floor_str(rat_iv, 10),
+                "analytic_ratio_lb": iv_floor_str((rat_analytic_lb, rat_analytic_lb), 10),
             }
         ratio_table[str(d)] = entry
     return {"designs": design_checks, "ratios": ratio_table}
 
 
-def verify_unital_square_mub_q2_q3():
-    """Verify exact unital square MUB channels tilde{Psi}_{q, 1} : M_{q(q+1)} -> M_{q(q+1)} for q = 2, 3."""
-    # q = 2: m = 6, H_k = (1/3) P_k oplus (1/6) I_4, Tr(H_k) = 1/3 + 4/6 = 1, sum H_k = I_2 oplus I_4 = I_6
-    assert Fraction(1, 3) + Fraction(4, 6) == Fraction(1, 1)
-    assert Fraction(6, 1) * Fraction(1, 6) == Fraction(1, 1)
-    # q = 3: m = 12, H_k = (3/12) P_k oplus (1/12) I_9, Tr(H_k) = 1/4 + 9/12 = 1, sum H_k = I_3 oplus I_9 = I_12
-    assert Fraction(3, 12) + Fraction(9, 12) == Fraction(1, 1)
-    assert Fraction(12, 1) * Fraction(1, 12) == Fraction(1, 1)
+def verify_qutrit_mub_and_unital_square():
+    """Construct all 4 qutrit MUBs (12 projectors) over Q(omega_3), verify full matrix
+    unbiasedness, completeness, 2-design bilinear identity on a 9-element basis of M_3,
+    and unital square channel bounds (with strict outward rounding).
+    """
+    z0 = QOmega3(0, 0)
+    z1 = QOmega3(1, 0)
+    w = QOmega3(0, 1)
+    w2 = QOmega3(-1, -1)
+    assert w * w == w2 and w * w2 == z1 and z1 + w + w2 == z0
 
-    # Certified ratios for q = 2 (D=6), q = 3 (D=12), q = 4 (D=20), q = 8 (D=72)
+    # 4 MUBs in C^3:
+    # B0: standard basis (norm^2 = 1)
+    # B1: (1, w^k, w^{2k}) / sqrt(3)  (norm^2 = 3 before scaling)
+    # B2: (1, w*w^k, w*w^{2k}) / sqrt(3)
+    # B3: (1, w^2*w^k, w^2*w^{2k}) / sqrt(3)
+    # Check: for j in {0,1,2} and a in {0,1,2}, |v_{a,k}>_j = w^{a*j^2 + k*j} (mod 3)!
+    #Wait: for a=0: (1, w^k, w^{2k}); a=1: (1, w^{1+k}, w^{1+2k}); a=2: (1, w^{2+k}, w^{2+2k})!
+    pows = [z1, w, w2]
+    projs = []
+    basis_ids = []
+    # Basis 0
+    for k in range(3):
+        v = [z1 if j == k else z0 for j in range(3)]
+        projs.append(outer_proj(v, z1))
+        basis_ids.append(0)
+    # Bases 1, 2, 3
+    s13 = QOmega3(Fraction(1, 3), 0)
+    for a in range(3):
+        for k in range(3):
+            v = [pows[(a * j * j + k * j) % 3] for j in range(3)]
+            projs.append(outer_proj(v, s13))
+            basis_ids.append(a + 1)
+    assert len(projs) == 12
+
+    # Verify rank-1 projectors and exact MUB overlaps (1 if same, 0 if same basis diff vector, 1/3 if diff basis)
+    for i in range(12):
+        assert mat_mul(projs[i], projs[i], z0) == projs[i]
+        assert mat_trace(projs[i], z0) == z1
+        for j in range(12):
+            ov = mat_trace(mat_mul(projs[i], projs[j], z0), z0)
+            if i == j:
+                assert ov == z1
+            elif basis_ids[i] == basis_ids[j]:
+                assert ov == z0
+            else:
+                assert ov == s13
+
+    # Verify POVM completeness: sum_{k=1}^{12} (1/4) P_k = I_3
+    S = [[z0 for _ in range(3)] for _ in range(3)]
+    for P in projs:
+        S = mat_add(S, mat_scale(QOmega3(Fraction(1, 4), 0), P))
+    assert S == mat_eye(3, z0, z1)
+
+    # Verify polarized bilinear 2-design identity on a full 9-element Hermitian basis of M_3 over Q(omega_3)!
+    # Basis: E_ii (3), E_ij + E_ji (3), (w - w^2) E_ij + (w^2 - w) E_ji (3, since conj(w - w^2) = w^2 - w!)
+    # Note: (w - w^2) = i*sqrt(3), which is purely imaginary and Hermitian-skew!
+    basis3 = []
+    for i in range(3):
+        M = [[z0 for _ in range(3)] for _ in range(3)]
+        M[i][i] = z1
+        basis3.append(M)
+    for i in range(3):
+        for j in range(i + 1, 3):
+            M1 = [[z0 for _ in range(3)] for _ in range(3)]
+            M1[i][j] = z1
+            M1[j][i] = z1
+            basis3.append(M1)
+            M2 = [[z0 for _ in range(3)] for _ in range(3)]
+            M2[i][j] = w - w2
+            M2[j][i] = w2 - w
+            basis3.append(M2)
+    assert len(basis3) == 9
+
+    for ia, A in enumerate(basis3):
+        trA = mat_trace(A, z0)
+        for ib in range(ia, 9):
+            B = basis3[ib]
+            trB = mat_trace(B, z0)
+            trAB = mat_trace(mat_mul(A, B, z0), z0)
+            lhs = z0
+            for P in projs:
+                a_k = mat_trace(mat_mul(P, A, z0), z0)
+                b_k = mat_trace(mat_mul(P, B, z0), z0)
+                lhs = lhs + QOmega3(Fraction(1, 4), 0) * (a_k * b_k)
+            rhs = QOmega3(Fraction(1, 4), 0) * (trA * trB + trAB)  # d + 1 = 4
+            assert lhs == rhs
+
+    # Unital square padding check for q = 2 (m = 6) and q = 3 (m = 12)
+    assert Fraction(1, 3) + Fraction(4, 6) == Fraction(1, 1)
+    assert Fraction(3, 12) + Fraction(9, 12) == Fraction(1, 1)
+
+    # Certified strictly outward-rounded bounds for unital square MUB channels at eps = 1
     out = {}
     for q in [2, 3, 4, 8]:
         D = q * (q + 1)
@@ -478,9 +663,9 @@ def verify_unital_square_mub_q2_q3():
         assert rat_lb[0] > Fraction(1, 1)
         out[str(q)] = {
             "D": D,
-            "U_EP": iv_decimal_str(uep_iv, 12),
-            "C_EE_ub": iv_decimal_str(cee_ub, 12),
-            "ratio_lb": iv_decimal_str(rat_lb, 12),
+            "U_EP": iv_nearest_str(uep_iv, 12),
+            "C_EE_ub": iv_ceil_str(cee_ub, 12),
+            "ratio_lb": iv_floor_str(rat_lb, 12),
         }
     return out
 
@@ -513,6 +698,7 @@ def verify_ast_zero_float():
 
 
 def main():
+    regenerate = "--regenerate" in sys.argv
     ast_tuple = verify_ast_zero_float()
     print(f"AST_AUDIT: {ast_tuple}")
 
@@ -520,10 +706,15 @@ def main():
     mub6 = verify_mub6_exact()
     simplex = verify_simplex_square_family()
     design2 = verify_weighted_2design_exact()
-    unital_mub = verify_unital_square_mub_q2_q3()
+    unital_mub = verify_qutrit_mub_and_unital_square()
 
     summary = {
         "ast_audit": list(ast_tuple),
+        "rounding_policy": {
+            "exact_values": "nearest_12dp_within_half_ulp",
+            "upper_bounds": "directed_ceiling",
+            "lower_bounds": "directed_floor",
+        },
         "trine_M2_M3": trine,
         "mub6_M2_M6": mub6,
         "simplex_square_MD": simplex,
@@ -531,14 +722,21 @@ def main():
         "unital_square_mub": unital_mub,
     }
     out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "constants_certified.json")
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
+    if regenerate:
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(summary, f, indent=2)
+        print("REGENERATED:", out_path)
+    else:
+        with open(out_path, "r", encoding="utf-8") as f:
+            committed = json.load(f)
+        assert committed == summary, "Committed constants_certified.json disagrees with recomputed certificates!"
+        print("COMMITTED_JSON_EXACT_MATCH")
 
-    print("TRINE M2->M3:", trine)
-    print("MUB6  M2->M6:", mub6)
+    print("TRINE M2->M3 (Q(sqrt(3)) 2x2 matrices):", trine)
+    print("MUB6  M2->M6 (Q[i] spanning basis):", mub6)
     print("SIMPLEX D=3..20 verified:", list(simplex.keys()))
-    print("WEIGHTED 2-DESIGN d=2,3,4 verified; depolarized ratios d=2..10 verified")
-    print("UNITAL SQUARE MUB q=2,3,4,8 verified")
+    print("WEIGHTED 2-DESIGN d=2,3,4 full spanning basis verified")
+    print("QUTRIT MUB (Q(omega_3) 12 projectors, 9-basis 2-design) verified")
     print("ZERO_FLOAT_ALL_PASS")
 
 

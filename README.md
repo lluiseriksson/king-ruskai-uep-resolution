@@ -1,19 +1,34 @@
-# Refutation and Operational Characterization of the King-Ruskai $U_{EP} = C_{EP}$ Conjecture
+# Refutation and Operational Characterization of the King-Ruskai U_EP = C_EP Conjecture
 
-**Author:** Lluis Eriksson
+Author: Lluis Eriksson  
+License: MIT
 
-This repository contains the complete manuscript, exact zero-float verification, 50-digit `mpmath` high-precision check, `pytest` adversarial test suite, and constructive `Init`-only Lean 4.36.0 formalization resolving the King and Ruskai (*J. Math. Phys.* 42, 87-98, 2001; `arXiv:quant-ph/0004062v2`) conjecture $U_{EP}(\Phi) = C_{EP}(\Phi)$ and the companion operational interpretation question highlighted by Ruskai (*J. Math. Phys.* 43, 4358-4375, 2002; `arXiv:quant-ph/0205064v2`).
+This repository contains the manuscript (`paper/main.tex`, `paper/main.pdf`) and automated verification artifacts for *Refutation and Operational Characterization of the King-Ruskai $U_{EP} = C_{EP}$ Conjecture*, resolving the conjecture of King and Ruskai (*J. Math. Phys.* 42, 87-98, 2001; `arXiv:quant-ph/0004062v2`, Theorem 11 and Section 2.3) and the companion questions of Ruskai (*J. Math. Phys.* 43, 4358-4375, 2002; `arXiv:quant-ph/0205064v2`, Section 7.4, Eq. (61)).
 
-## Main Results
-- **Theorem 1 (Operational Identity, Petz Duality, Commutativity Sufficiency):** $U_{EP}(\Phi) = \sup_{\mathcal{M}} C_{\mathrm{EA}}(\mathcal{M} \circ \Phi)$ is the exact single-letter entanglement-assisted classical capacity under product measurements; $\sup_{\mathcal{M}} U(\rho, \mathcal{M}; \Phi) = \chi_{\Phi(\rho)}(\widetilde{\Phi}_\rho)$ for every faithful $\rho$ with $\Phi(\rho) > 0$; and $U(\rho, \mathcal{M}; \Phi) \le C_{EP}(\Phi)$ whenever $\{\widehat{\Phi}(E_b)\}$ mutually commute (including every two-outcome POVM).
-- **Theorem 2 (All Unital Qubit Channels):** $U_{EP}(\Phi) = C_{EP}(\Phi) = \log 2 - H_2((1 + \lambda_{\max}(\Phi))/2)$ for every unital qubit channel $\Phi : M_2 \to M_2$.
-- **Theorem 3 (Refutation in All Dimensions $D \ge 3$ and All Rectangular Pairs $d_{\mathrm{in}} \ge 2, d_{\mathrm{out}} \ge 3$):** Exact counterexamples via $\Phi_{\mathrm{trine}} : M_2 \to M_3$ ($U_{EP} = \log 2 > \log(3/2) = C_{EE}$) and the unital square regular-simplex family $\Phi_D : M_D \to M_D$ ($D \ge 3$) with $U_{EP}(\Phi_D) = \log(D-1)$ and $C_{EE}(\Phi_D) = \max\{\log(D/2), \frac{D-2}{D}\log(D-1)\} < \log(D-1)$ (sharp regime switch between $D = 6$ and $D = 7$).
-- **Theorem 4 (Unbounded Linear Separation Ratio):** Explicit weighted complex projective $2$-design channels $\Psi_{d,\epsilon} : M_d \to M_{d+4^d}$ ($d \ge 2$) achieve $U_{EP}/C_{EE} \to d + 1$ as $\epsilon \to 0^+$, and unital square MUB channels $\widetilde{\Psi}_{q,\epsilon} : M_{q(q+1)} \to M_{q(q+1)}$ achieve $\Theta(\sqrt{D})$ ratio scaling in ambient square dimension $D = q(q+1)$.
+## Verification Coverage and CI Jobs
 
-## Reproduction
+GitHub Actions (`.github/workflows/ci.yml`) runs three independent jobs on every push:
+
+1. **`python-verify`**:
+   - `python verify/verify_zero_float.py`: zero-float exact arithmetic using Python `int` and `fractions.Fraction` (`AST_AUDIT: (0, 0, 0)`). Verifies exact $2 \times 2$ trine matrices over $\mathbb{Q}(\sqrt{3})$, $6$-state Pauli-MUB matrices over $\mathbb{Q}[i]$, rational regular-simplex matrices for $D \in \{3, 4, 5, 6, 7, 8, 10, 20\}$, weighted $2$-design effects for $d \in \{2, 3, 4\}$ on a full $d^2$-element spanning Hermitian basis of $M_d$, and all $12$ qutrit MUB projectors over $\mathbb{Q}(\omega_3)$ on a full $9$-element basis of $M_3$. Certifies all numerical constants via rational $\operatorname{artanh}(y)$ intervals ($|y| < 1$ with explicit geometric tail bounds) using nearest rounding within $\frac{1}{2} \cdot 10^{-12}$ for exact values, directed ceiling rounding for upper bounds, and directed floor rounding for lower bounds, and checks exact string equality against committed `verify/constants_certified.json` (use `--regenerate` only to regenerate the file).
+   - `python verify/hp_check.py`: 50-digit `mpmath` spot checks (`HP_ALL_PASS`) on finite grids of the calculus lemmas, outward-rounded inequalities in `verify/constants_certified.json`, the matching upper bound $U_{EP}/C_{EE} \le d + 1$, and the Remark 5 fixed-state Petz-dual non-unital qubit channel example.
+   - `python verify/check_parity.py`: machine-checks digit-for-digit parity of every high-precision decimal ($\ge 6$ decimal places) in `paper/main.tex` against `verify/constants_certified.json`, plus dash and author-name hygiene.
+   - `pytest -W error -v`: regression suite (`tests/test_king_ruskai_uep.py`) testing Petz duality, the covariance-free instrument relative-entropy identity on an asymmetric non-covariant POVM, matching upper bounds, and sampled negative controls.
+
+2. **`lean-verify`**:
+   - `lean/KingRuskaiUEP.lean` and `lean/AuditAxioms.lean`: constructive `Init`-only Lean 4.36.0 (`-DwarningAsError=true`, zero `sorry`, `admit`, or `native_decide`, axioms $\subseteq \{\texttt{propext}, \texttt{Quot.sound}\}$).
+   - **Honest scope:** Lean formalizes *only* the 19 exact `Nat` and `Int` arithmetic and algebraic cores listed in Table 2 of the paper. It does *not* formalize quantum channels, POVMs, density operators, entropy, interval logarithms, or the BSST theorem, which are proved analytically in Sections 2 to 4 of the manuscript.
+
+3. **`latex-verify`**:
+   - Compiles `paper/main.tex` three times with `pdflatex -interaction=nonstopmode -halt-on-error` and fails if `main.log` contains any LaTeX/package/class warning, overfull or underfull box, or undefined reference.
+
+## Reproducing Locally
+
 ```bash
-python3 verify/verify_zero_float.py
-python3 verify/hp_check.py
+python verify/verify_zero_float.py
+python verify/hp_check.py
+python verify/check_parity.py
 pytest -W error -v
-cd lean && lake build && lake env lean AuditAxioms.lean
+(cd lean && lake build && lake env lean AuditAxioms.lean)
+(cd paper && pdflatex -interaction=nonstopmode -halt-on-error main.tex)
 ```
